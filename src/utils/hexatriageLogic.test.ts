@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DOCKER_QUICKSTART_COMMAND,
+  HEXAGONAL_BOUNDARY_RULE,
+  HEXAGONAL_CONTEXT_CARDS,
   HEXAGONAL_NODES,
   HEXATRIAGE_FAQS,
   HEXATRIAGE_TIERS,
@@ -120,4 +122,34 @@ test('Hexatriage technical jargons tokenize into informative glossary entries', 
     assert.ok(termKeys.includes(expected), `Expected glossary token for ${expected}`);
     assert.ok(TECHNICAL_GLOSSARY[expected].summary.length > 20);
   }
+
+  const archSample =
+    'Adoção em Strangler Fig para legado e Greenfield para novos projetos usando ORM, Controllers, Fakes & Stubs e Adapters.';
+  const archKeys = tokenizeGlossaryText(archSample)
+    .filter((t) => t.type === 'term')
+    .map((t) => t.key);
+
+  for (const expected of [
+    'strangler_fig',
+    'greenfield',
+    'orm',
+    'controller',
+    'fakes_stubs',
+    'adapter_layer',
+  ] as const) {
+    assert.ok(archKeys.includes(expected), `Expected architecture glossary token for ${expected}`);
+    assert.ok(TECHNICAL_GLOSSARY[expected].summary.length > 20);
+  }
+});
+
+test('hexagonal context cards cover both sustentacao (legacy) and greenfield projects', () => {
+  assert.equal(HEXAGONAL_CONTEXT_CARDS.length, 2);
+  assert.deepEqual(
+    HEXAGONAL_CONTEXT_CARDS.map((c) => c.id),
+    ['sustentacao', 'greenfield']
+  );
+  for (const card of HEXAGONAL_CONTEXT_CARDS) {
+    assert.equal(card.points.length, 4);
+  }
+  assert.ok(HEXAGONAL_BOUNDARY_RULE.summary.includes('Ports & Adapters'));
 });

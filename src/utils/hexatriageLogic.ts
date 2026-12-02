@@ -56,6 +56,22 @@ export interface HexagonalNodeSpec {
   connectedTo: string[];
 }
 
+export type HexagonalContextId = 'sustentacao' | 'greenfield';
+
+export interface HexagonalContextPoint {
+  heading: string;
+  detail: string;
+}
+
+export interface HexagonalContextSpec {
+  id: HexagonalContextId;
+  kicker: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  points: HexagonalContextPoint[];
+}
+
 export interface SecurityPrinciple {
   id: string;
   title: string;
@@ -334,6 +350,75 @@ export function isNodeConnectedTo(activeId: string, candidateId: string): boolea
   const active = getHexagonalNodeById(activeId);
   return active.connectedTo.includes(candidateId);
 }
+
+export const HEXAGONAL_CONTEXT_CARDS: HexagonalContextSpec[] = [
+  {
+    id: 'sustentacao',
+    kicker: 'Projetos de Sustentação',
+    badge: 'Legado & Manutenção',
+    title: 'Evolua sistemas em produção sem quebrar o negócio',
+    subtitle:
+      'Em bases maduras, o maior custo é o risco de regressão. Isolar fronteiras permite corrigir falhas rápido e modernizar sem reescrever tudo.',
+    points: [
+      {
+        heading: 'Contenção do Blast Radius',
+        detail:
+          'Incidentes em banco ou APIs externas ficam contidos no Adapter correspondente, sem tocar no Core Domain.',
+      },
+      {
+        heading: 'Refatoração incremental (Strangler Fig)',
+        detail:
+          'Encapsule trechos legados atrás de Adapters e migre fluxos críticos aos poucos, sem parar o produto.',
+      },
+      {
+        heading: 'Testes em milissegundos (Fakes & Stubs)',
+        detail:
+          'Reproduza bugs de regra de negócio sem subir ORM, Docker ou banco real — garantindo patches sem regressão.',
+      },
+      {
+        heading: 'Code reviews mais curtos e auditáveis',
+        detail:
+          'Em cada Pull Request fica evidente se a mudança alterou apenas infraestrutura ou regras centrais.',
+      },
+    ],
+  },
+  {
+    id: 'greenfield',
+    kicker: 'Projetos Novos',
+    badge: 'Greenfield · Dia 1',
+    title: 'Entregue rápido hoje sem travar a arquitetura amanhã',
+    subtitle:
+      'Comece pelas regras de negócio e mantenha banco, framework web e provedor de IA como peças substituíveis conforme o sistema escala.',
+    points: [
+      {
+        heading: 'Decisões adiáveis e zero vendor lock-in',
+        detail:
+          'Evolua o domínio antes de fixar ORM, fila ou modelo de IA — troque Ollama por Cloud via Adapter.',
+      },
+      {
+        heading: 'Prevenção de dívida técnica na origem',
+        detail:
+          'Impede que regras de negócio vazem para Controllers HTTP, queries SQL ou workers assíncronos.',
+      },
+      {
+        heading: 'Desenvolvimento paralelo entre squads',
+        detail:
+          'Com os Ports definidos, um time evolui o Core Domain enquanto outro implementa os Adapters externos.',
+      },
+      {
+        heading: 'Reuso DRY entre múltiplos canais',
+        detail:
+          'API HTTP, CLI e filas acionam a mesma Inbound Port, garantindo validações e invariantes idênticas.',
+      },
+    ],
+  },
+];
+
+export const HEXAGONAL_BOUNDARY_RULE = {
+  label: 'Regra Prática de Fronteira',
+  summary:
+    'Aplique Ports & Adapters nas fronteiras reais (banco de dados, HTTP, filas, SDKs e provedores de IA) — evitando interfaces redundantes para funções utilitárias puras que já pertencem ao Core Domain.',
+} as const;
 
 export const SECURITY_PRINCIPLES: SecurityPrinciple[] = [
   {

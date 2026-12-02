@@ -762,7 +762,13 @@ export type GlossaryTermKey =
   | 'observabilidade'
   | 'rollback'
   | 'deterministic'
-  | 'dto';
+  | 'dto'
+  | 'strangler_fig'
+  | 'greenfield'
+  | 'orm'
+  | 'fakes_stubs'
+  | 'controller'
+  | 'adapter_layer';
 
 export interface GlossaryEntry {
   key: GlossaryTermKey;
@@ -1101,6 +1107,54 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
       'Objeto simples e fortemente tipado usado para transportar dados entre camadas (como do Adapter de entrada para o caso de uso) sem expor entidades internas.',
     impact: 'Garante validação de fronteira e desacoplamento limpo entre camadas.',
   },
+  strangler_fig: {
+    key: 'strangler_fig',
+    term: 'Strangler Fig (Migração Incremental)',
+    category: 'Sustentação & Legado',
+    summary:
+      'Estratégia que encapsula trechos legados atrás de Adapters e migra fluxos críticos gradualmente para um núcleo limpo, sem precisar reescrever o sistema inteiro de uma vez.',
+    impact: 'Permite modernizar sistemas em produção com risco controlado e entregas contínuas.',
+  },
+  greenfield: {
+    key: 'greenfield',
+    term: 'Projeto Greenfield (Projeto Novo)',
+    category: 'Arquitetura de Software',
+    summary:
+      'Sistema construído do zero, sem código legado prévio — onde decisões de infraestrutura como banco, fila ou framework podem ser adiadas por trás de contratos.',
+    impact: 'Evita acoplamento precoce e previne dívida técnica enquanto o produto cresce.',
+  },
+  orm: {
+    key: 'orm',
+    term: 'ORM (Mapeamento Objeto-Relacional)',
+    category: 'Persistência de Dados',
+    summary:
+      'Biblioteca (como Prisma, Drizzle ou TypeORM) que traduz objetos da aplicação em tabelas e queries SQL do banco de dados.',
+    impact: 'Na Arquitetura Hexagonal, o ORM fica restrito aos Outbound Adapters, nunca no Core Domain.',
+  },
+  fakes_stubs: {
+    key: 'fakes_stubs',
+    term: 'Fakes & Stubs (Dublês de Teste)',
+    category: 'Qualidade & Testes',
+    summary:
+      'Implementações leves em memória que simulam bancos de dados ou APIs externas seguindo exatamente o contrato de um Port.',
+    impact: 'Permite rodar testes de regra de negócio em milissegundos, sem subir Docker ou rede.',
+  },
+  controller: {
+    key: 'controller',
+    term: 'Controller (Camada HTTP)',
+    category: 'Arquitetura Web',
+    summary:
+      'Ponto de entrada que recebe requisições HTTP, valida parâmetros de transporte e aciona um caso de uso sem conter regras de negócio.',
+    impact: 'Mantém rotas finas e impede que regras fiquem presas a um framework web.',
+  },
+  adapter_layer: {
+    key: 'adapter_layer',
+    term: 'Adapter (Camada Adaptadora)',
+    category: 'Arquitetura Hexagonal',
+    summary:
+      'Implementação concreta que traduz o mundo externo (banco SQL, API REST, fila, provedor de IA) para a interface definida por um Port do domínio.',
+    impact: 'Permite trocar fornecedores ou corrigir falhas de integração sem alterar o Core Domain.',
+  },
 };
 
 const GLOSSARY_PATTERNS: Array<{ regex: RegExp; key: GlossaryTermKey }> = [
@@ -1133,6 +1187,7 @@ const GLOSSARY_PATTERNS: Array<{ regex: RegExp; key: GlossaryTermKey }> = [
   { regex: /\bRetryPolicy\b/, key: 'backoff' },
   { regex: /\bbackoff\b/i, key: 'backoff' },
   { regex: /\bCloudflare Workers\b/i, key: 'workers' },
+  { regex: /\bworkers?\b/i, key: 'workers' },
   { regex: /\bSupabase\b/i, key: 'supabase' },
   { regex: /\b(?:testes\s+)?E2E\b/i, key: 'e2e' },
   { regex: /\bsandbox(?:es|ed)?\b/i, key: 'sandbox' },
@@ -1151,6 +1206,13 @@ const GLOSSARY_PATTERNS: Array<{ regex: RegExp; key: GlossaryTermKey }> = [
   { regex: /\bBYOK\b/, key: 'byok' },
   { regex: /\bHMAC\b/, key: 'hmac' },
   { regex: /\bDTO\b/, key: 'dto' },
+  { regex: /\bStrangler Fig\b/i, key: 'strangler_fig' },
+  { regex: /\bGreenfield\b/i, key: 'greenfield' },
+  { regex: /\bFakes\s*(?:&|e)\s*Stubs\b/i, key: 'fakes_stubs' },
+  { regex: /\bAdapters?\b/i, key: 'adapter_layer' },
+  { regex: /\bControllers?\b/i, key: 'controller' },
+  { regex: /\bORMs?\b/, key: 'orm' },
+  { regex: /\bPorts?\b/i, key: 'ports_adapters' },
   { regex: /\bITIL\b/i, key: 'itil' },
   { regex: /\bDRY\b/, key: 'dry' },
   { regex: /\bRCA\b/, key: 'rca' },
