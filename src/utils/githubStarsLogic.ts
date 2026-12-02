@@ -1,4 +1,4 @@
-export const DEFAULT_GITHUB_REPO = 'hexaflow-ops/core-open-source';
+export const DEFAULT_GITHUB_REPO = 'vinimartins/hexatriage';
 
 export interface GitHubRepoStats {
   repoSlug: string;

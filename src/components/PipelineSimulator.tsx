@@ -61,7 +61,7 @@ export function PipelineSimulator() {
         <div className="flex items-center gap-2 min-w-0">
           <Terminal className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
           <div className="flex items-center gap-1 font-mono text-[11px] min-w-0">
-            <span className="font-medium text-sky-400 shrink-0">hexaflow-ops</span>
+            <span className="font-medium text-sky-400 shrink-0">vinimartins</span>
             <span className="text-slate-600 shrink-0" aria-hidden="true">/</span>
             <span className="text-slate-200 truncate">{scenario.repository}</span>
           </div>

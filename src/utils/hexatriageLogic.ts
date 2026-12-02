@@ -114,32 +114,32 @@ export interface OnboardingFormValues {
 export type OnboardingFormErrors = Partial<Record<keyof OnboardingFormValues, string>>;
 
 export const DOCKER_QUICKSTART_COMMAND =
-  'docker run -p 8080:8080 ghcr.io/hexatriage/engine:latest';
+  'docker build -f docker/Dockerfile -t hexaflow-cli:local . && docker run --rm -v "$PWD":/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/';
 
 export const INTEGRATIONS_STRIP = [
-  'GitHub',
-  'GitLab',
-  'Sentry',
-  'Datadog',
-  'CloudWatch',
-  'Slack',
-  'Ollama',
+  'Sentry event_alert · experimental',
+  'Datadog · planejado',
+  'CloudWatch · planejado',
+  'GitHub · sem integração',
+  'GitLab · planejado',
+  'Slack · planejado',
+  'Ollama · não integrado',
 ] as const;
 
 export const SIMULATION_TABS: SimulationTab[] = [
   {
     id: 'ingest',
-    label: '1. Webhook Ingest (Sentry)',
+    label: '1. Payload de exemplo',
     shortLabel: '1. Webhook Ingest',
-    statusText: 'Incidente capturado · PII sanitizada',
+    statusText: 'Fixture local · webhook não conectado',
     badgeVariant: 'cyan',
     summary:
-      'Evento de erro capturado via webhook em tempo real. Credenciais e tokens são mascarados na entrada antes de qualquer análise.',
-    metadataLine: 'POST /webhooks/sentry · Event #evt_99412 · Latency 18ms',
+      'Exemplo estático de payload. Nenhum evento real foi recebido e o redator não é uma garantia de remoção completa de dados.',
+    metadataLine: 'Fixture local · sem request real ou vínculo com o receiver Sentry',
     jsonLines: [
       '{',
-      '  "event_id": "evt_99412_pg_pool",',
-      '  "source": "sentry-prod-checkout",',
+      '  "event_id": "demo_evt_001",',
+      '  "source": "sample-sentry-event",',
       '  "error": "ETIMEDOUT: connection timeout after 5000ms",',
       '  "service": "billing-webhook-worker",',
       '  "webhook_origin": "stripe.invoice.payment_succeeded",',
@@ -150,13 +150,13 @@ export const SIMULATION_TABS: SimulationTab[] = [
   },
   {
     id: 'ast',
-    label: '2. AST Root-Cause Analysis',
-    shortLabel: '2. AST Analysis',
-    statusText: 'Causa raiz isolada · 2 arquivos no Blast Radius',
+    label: '2. Exemplo de contexto',
+    shortLabel: '2. Exemplo de contexto',
+    statusText: 'Sem análise AST executada',
     badgeVariant: 'violet',
     summary:
-      'O motor percorre o grafo sintático (AST) do repositório, verifica fronteiras Ports & Adapters e correlaciona o commit que removeu o backoff.',
-    metadataLine: 'AST Graph Walk · 14 nós analisados · Core Domain intacto',
+      'Conteúdo ilustrativo. O protótipo ainda não abre um repositório, percorre AST nem consulta histórico Git.',
+    metadataLine: 'Fixture local · nenhum arquivo ou commit foi analisado',
     astNodes: [
       {
         layer: 'Inbound Adapter',
@@ -178,28 +178,28 @@ export const SIMULATION_TABS: SimulationTab[] = [
       },
     ],
     commitCorrelation: {
-      sha: 'a94f21c',
-      author: 'deploy-checkout',
-      when: 'há 2 dias',
-      message: 'chore(db): reduce acquire timeout from 10s to 5s without retry backoff',
+      sha: 'DEMO',
+      author: 'sample-data',
+      when: 'não aplicável',
+      message: 'Mensagem ilustrativa; sem correlação com histórico Git real',
     },
   },
   {
     id: 'pr',
-    label: '3. Validated PR #1428',
-    shortLabel: '3. Validated PR #1428',
-    statusText: '42/42 Sandbox Tests Passed',
+    label: '3. Exemplo de PR',
+    shortLabel: '3. Exemplo de PR',
+    statusText: 'Nenhum sandbox ou teste foi executado',
     badgeVariant: 'emerald',
     summary:
-      'Patch gerado reutilizando a policy canônica RetryPolicy, validado em sandbox isolado e aberto para revisão humana obrigatória.',
-    metadataLine: 'PR #1428 · fix/pg-pool-retry-backoff · autoMerge: false',
+      'Exemplo estático de diff. O protótipo não gera patch, executa sandbox nem cria Pull Request.',
+    metadataLine: 'PR não criado · branch não criada · autoMerge não acionado',
     prHeader: {
-      number: 'PR #1428',
-      title: 'Fix Database Connection Timeout via RetryPolicy',
-      branch: 'hexatriage/fix-1428-pg-pool-backoff',
-      testsBadge: '42/42 Sandbox Tests Passed',
+      number: 'EXEMPLO',
+      title: 'Título ilustrativo; nenhuma correção foi aplicada',
+      branch: 'sem-branch',
+      testsBadge: 'Testes não executados',
       botComment:
-        'Hexatriage Bot: Automatically patched retry policy on PostgreSQL pool. Tests passed.',
+        'Demonstração local. Nenhum bot, patch ou teste participou deste exemplo.',
     },
     diffLines: [
       { type: 'context', lineNumber: '46', code: '  async acquireClient(): Promise<PoolClient> {' },
@@ -227,24 +227,24 @@ export function getSimulationTabById(id: SimulationTabId): SimulationTab {
 export const HOW_IT_WORKS_PILLARS: HowItWorksPillar[] = [
   {
     number: '1',
-    title: '1. Captura e Triagem Inteligente',
+    title: '1. CLI local + receiver Sentry experimental',
     description:
-      'Escuta webhooks de Sentry, Datadog, CloudWatch e filas de suporte no segundo em que falham, agrupa alertas duplicados e mascara PII e segredos na fronteira.',
-    technicalArtifact: 'Noise Filter + PII Redactor na entrada',
+      'A CLI executa regras heurísticas de fronteira e duplicação; o redator mascara formatos conhecidos. Um endpoint recebe alertas Sentry event_alert assinados e grava campos normalizados em JSONL.',
+    technicalArtifact: 'CLI heurística · Sentry HMAC · spool JSONL local',
   },
   {
     number: '2',
-    title: '2. Diagnóstico Profundo via AST',
+    title: '2. Regras configuráveis',
     description:
-      'Constrói o grafo sintático (AST) do repositório, cruza stack traces com histórico de commits e isola o arquivo exato da causa raiz sem vazar o domínio.',
-    technicalArtifact: 'AST Graph + Blast Radius + Auditoria DRY',
+      'Configure caminhos, pacotes bloqueados, categorias do redator e exceções com validade. Não há análise AST, histórico Git ou diagnóstico de incidentes.',
+    technicalArtifact: 'Configuração em .hexaflow/rules.json',
   },
   {
     number: '3',
-    title: '3. Correção Testada em Sandbox',
+    title: '3. Relatório de evidências',
     description:
-      'Reproduz o erro em container efêmero isolado, aplica o patch respeitando Ports & Adapters, executa os testes e abre o Pull Request com plano de rollback.',
-    technicalArtifact: 'Container Sandbox + PR pronto para Human Review',
+      'O pr-evidence formata um JSON informado pelo usuário. Não gera patches, executa testes, cria branches ou abre Pull Requests.',
+    technicalArtifact: 'Relatório fornecido pelo usuário · não verificado',
   },
 ];
 
@@ -252,91 +252,91 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
   {
     id: 'sentry',
     group: 'inbound',
-    label: 'Sentry',
-    sublabel: 'Inbound Port',
+    label: 'Sentry event_alert · experimental',
+    sublabel: 'Receiver não conectado a este diagrama',
     portContract: 'IncidentIntakePort.onSentryAlert()',
     description:
-      'Recebe stack traces, breadcrumbs e release tags de produção via webhook assinado com verificação HMAC.',
+      'Há um receiver experimental para issue alerts: verifica Sentry-Hook-Signature e persiste campos normalizados localmente. Não aciona análise de código ou reparo.',
     connectedTo: ['noise-filter', 'ast-analyzer'],
   },
   {
     id: 'datadog',
     group: 'inbound',
-    label: 'Datadog',
-    sublabel: 'Inbound Port',
+    label: 'Datadog (planejado)',
+    sublabel: 'Conector não implementado',
     portContract: 'IncidentIntakePort.onMonitorAlert()',
     description:
-      'Normaliza picos de latência p99, erros HTTP 5xx e traces distribuídos em eventos estruturados para triagem.',
+      'Integração proposta; ainda não há normalização de alertas ou ingestão de traces.',
     connectedTo: ['noise-filter', 'ast-analyzer'],
   },
   {
     id: 'cloudwatch',
     group: 'inbound',
-    label: 'CloudWatch',
-    sublabel: 'Inbound Port',
+    label: 'CloudWatch (planejado)',
+    sublabel: 'Conector não implementado',
     portContract: 'IncidentIntakePort.onCloudWatchAlarm()',
     description:
-      'Ingere alarmes de Lambda, RDS e ECS diretamente via SNS/EventBridge sem expor credenciais AWS ao núcleo.',
+      'Integração proposta; SNS/EventBridge não estão conectados.',
     connectedTo: ['noise-filter'],
   },
   {
     id: 'queues',
     group: 'inbound',
-    label: 'Filas de Suporte',
-    sublabel: 'Inbound Port',
+    label: 'Filas de Suporte (planejado)',
+    sublabel: 'Conector não implementado',
     portContract: 'SupportTicketPort.normalize()',
     description:
-      'Conecta chamados N1/N2 (Zendesk, Jira, Linear) diretamente ao contexto técnico de erro e repositório.',
+      'Integração proposta; conectores Zendesk, Jira e Linear não estão implementados.',
     connectedTo: ['noise-filter'],
   },
   {
     id: 'noise-filter',
     group: 'core',
     label: 'Noise Filter',
-    sublabel: 'Hexatriage Core',
+    sublabel: 'Componente ilustrativo',
     portContract: 'Core Domain · Deduplication & PII Masking',
     description:
-      'Agrupa incidentes redundantes por assinatura AST e aplica sanitização de CPF, JWT, API keys e DB URIs antes da análise.',
+      'O redator CLI usa padrões heurísticos em formatos conhecidos; não agrupa incidentes nem garante sanitização completa. O receiver não se conecta a este componente.',
     connectedTo: ['sentry', 'datadog', 'cloudwatch', 'queues', 'ast-analyzer'],
   },
   {
     id: 'ast-analyzer',
     group: 'core',
     label: 'AST Analyzer',
-    sublabel: 'Hexatriage Core',
+    sublabel: 'Componente ilustrativo',
     portContract: 'Core Domain · Root-Cause & DRY Guard',
     description:
-      'Mapeia dependências entre Domain, Ports e Adapters para conter o Blast Radius e reutilizar contratos canônicos existentes.',
+      'Os verificadores atuais usam heurísticas de texto; não constroem AST, grafo de dependências ou Blast Radius.',
     connectedTo: ['sentry', 'datadog', 'noise-filter', 'sandbox-validator', 'git-pr'],
   },
   {
     id: 'sandbox-validator',
     group: 'core',
     label: 'Sandbox Validator',
-    sublabel: 'Hexatriage Core',
+    sublabel: 'Não implementado',
     portContract: 'Core Domain · Ephemeral Test Runner',
     description:
-      'Executa reprodução determinística e suíte unitária/E2E em ambiente efêmero isolado da rede e do banco de produção.',
+      'Sandbox e execução de testes por incidente ainda não foram implementados.',
     connectedTo: ['ast-analyzer', 'git-pr', 'slack'],
   },
   {
     id: 'git-pr',
     group: 'outbound',
-    label: 'GitHub / GitLab PR',
-    sublabel: 'Outbound Port',
+    label: 'GitHub / GitLab PR (planejado)',
+    sublabel: 'Integração não implementada',
     portContract: 'PullRequestGatewayPort.openValidatedPr()',
     description:
-      'Abre PR limpo com diff, laudo de RCA, evidência de testes e trava rígida autoMerge: false para revisão humana.',
+      'Abertura de PR e controle de auto-merge ainda não estão implementados; pr-evidence apenas formata JSON fornecido.',
     connectedTo: ['ast-analyzer', 'sandbox-validator'],
   },
   {
     id: 'slack',
     group: 'outbound',
-    label: 'Slack',
-    sublabel: 'Outbound Port',
+    label: 'Slack (planejado)',
+    sublabel: 'Conector não implementado',
     portContract: 'TeamNotificationPort.notifyPrReady()',
     description:
-      'Notifica o canal do squad com link direto para o PR #1428, Blast Radius e botões de revisão para o Tech Lead.',
+      'Integração proposta; o produto não envia notificações nem cria links de Pull Request.',
     connectedTo: ['sandbox-validator'],
   },
 ];
@@ -424,34 +424,34 @@ export const SECURITY_PRINCIPLES: SecurityPrinciple[] = [
   {
     id: 'apache-2',
     kicker: 'Transparência Total',
-    title: 'Core 100% Aberto (Apache 2.0)',
+    title: 'CLI e verificadores auditáveis',
     description:
-      'Todo o motor de análise AST, sanitização de PII e orquestração hexagonal é auditável no GitHub sem caixas-pretas nem vendor lock-in.',
-    guarantee: 'Licença Apache-2.0 · Código inspecionável',
+      'O código disponível pode ser inspecionado. Há um receiver Sentry experimental; análise e reparo automatizados ainda não estão implementados.',
+    guarantee: 'Apache-2.0 · escopo atual descrito no README',
   },
   {
     id: 'byok-ollama',
     kicker: 'Soberania de IA',
-    title: 'BYOK & Modelos Locais (Ollama)',
+    title: 'Sem chamada de modelo no CLI',
     description:
-      'Use suas próprias chaves de API (OpenAI, Anthropic, Gemini) ou rode modelos 100% locais via Ollama dentro da sua infraestrutura.',
-    guarantee: 'Zero dependência de provedor único',
+      'Os comandos CLI atuais não enviam arquivos a um modelo. Ollama, BYOK e análise assistida por IA ainda não foram implementados.',
+    guarantee: 'Execução local · sem integração de IA',
   },
   {
     id: 'human-in-the-loop',
     kicker: 'Governança Corporativa',
-    title: 'Human-in-the-Loop',
+    title: 'Sem merge ou PR automático',
     description:
-      'O Hexatriage nunca faz auto-merge na branch main. Todo patch exige revisão e aprovação explícita de um engenheiro ou Tech Lead.',
-    guarantee: 'autoMerge: false bloqueado por arquitetura',
+      'O protótipo não cria Pull Requests nem faz merge. Revisão humana será requisito caso esse fluxo seja implementado.',
+    guarantee: 'Nenhuma ação Git remota implementada',
   },
   {
     id: 'zero-data-retention',
-    kicker: 'Privacidade & Compliance',
-    title: 'Zero-Data Retention',
+    kicker: 'Tratamento local de dados',
+    title: 'Payload minimizado e retenção local',
     description:
-      'Logs e diffs passam por redação de dados sensíveis antes da inferência e nunca são retidos para treinamento de modelos externos.',
-    guarantee: 'Sanitização automática + Memória isolada',
+      'O receiver remove campos brutos não usados, aplica redação heurística e grava eventos em JSONL local. Defina retenção e acesso; a redação não garante remoção completa de dados sensíveis.',
+    guarantee: 'Sem deduplicação/replay protection ou garantia de compliance',
   },
 ];
 
@@ -459,53 +459,48 @@ export const HEXATRIAGE_TIERS: PricingTier[] = [
   {
     id: 'community',
     name: 'Community (Self-Hosted)',
-    price: 'R$ 0',
-    period: '/ para sempre',
+    price: 'Gratuito',
+    period: 'código open-source',
     audience: 'Para desenvolvedores e projetos individuais',
     description:
-      'Instale via Docker na sua própria infraestrutura e valide o fluxo completo de triagem, análise AST e abertura de PRs.',
+      'Execute os verificadores CLI locais e, separadamente, experimente o receiver Sentry. Análise AST, IA e abertura de PRs não estão disponíveis.',
     features: [
-      '1 repositório conectado',
-      'BYOK (sua chave de API) ou Ollama 100% local',
-      'Motor Open-Source sob licença Apache 2.0',
-      'CLI, Docker e trava nativa Human-in-the-Loop',
+      'CLI para boundary-guard e dry-audit heurísticos',
+      'Receiver experimental Sentry event_alert via npm run start:webhook',
+      'Redação heurística de formatos sensíveis conhecidos',
+      'Relatório a partir de evidências JSON fornecidas pelo usuário',
+      'CLI em Docker · receiver Node local · sem serviço hospedado',
     ],
-    ctaLabel: 'Rodar Self-Hosted Grátis',
+    ctaLabel: 'Ver quickstart local',
   },
   {
     id: 'pro',
     name: 'Pro Cloud',
-    price: 'US$ 99',
-    period: '/ mês',
-    badge: 'Mais Popular',
+    price: 'Planejado',
+    period: 'indisponível',
     audience: 'Para Tech Leads e times de engenharia em escala',
     description:
-      'Esqueça manutenção de filas, workers e containers. Conecte múltiplos repositórios e valide patches automaticamente na nuvem.',
+      'Plano futuro; não há serviço Cloud, provisionamento ou preço disponível.',
     features: [
-      'Multi-repo ilimitado',
-      '100 PRs validados por mês',
-      'Sandboxes em nuvem automáticos por incidente',
-      'Conectores gerenciados Datadog, Sentry e Slack',
-      'Zero-Data Retention garantido por contrato',
+      'Serviço ainda não implementado',
+      'Sem conectores ou sandbox hospedado',
+      'Preço e limites não definidos',
     ],
-    ctaLabel: 'Começar na Cloud Grátis',
-    highlighted: true,
+    ctaLabel: 'Indisponível no protótipo',
   },
   {
     id: 'enterprise',
     name: 'Enterprise',
-    price: 'Sob consulta',
-    period: 'contrato anual',
+    price: 'Planejado',
+    period: 'indisponível',
     audience: 'Para CTOs e arquiteturas multi-squad',
     description:
-      'Padronize a resiliência da organização inteira com rede privada, governança granular de aprovação e trilha completa de auditoria.',
+      'Plano futuro; não há implantação Enterprise, contrato ou SLA disponível.',
     features: [
-      'Microsserviços cross-repo e análise distribuída',
-      'VPC Peering e runners dedicados isolados',
-      'SSO SAML, controle RBAC e política de aprovação',
-      'Audit Logs completos e SLA corporativo dedicado',
+      'Requisitos e escopo ainda não definidos',
+      'Sem VPC Peering, SSO, RBAC ou SLA implementados',
     ],
-    ctaLabel: 'Falar com Arquitetura',
+    ctaLabel: 'Indisponível no protótipo',
   },
 ];
 
@@ -513,34 +508,34 @@ export const HEXATRIAGE_FAQS: HexatriageFaqItem[] = [
   {
     id: 'code-quality-noise',
     category: 'Qualidade & Ruído',
-    question: 'Como o Hexatriage evita abrir PRs com ruído ou código que quebra nossa arquitetura?',
+    question: 'O que os verificadores CLI fazem hoje?',
     answer:
-      'O Noise Filter agrupa alertas repetidos antes de acionar a análise AST. Em seguida, o motor verifica fronteiras hexagonais (Ports & Adapters), exige reuso de políticas DRY existentes e só abre o Pull Request se a suíte de testes passar integralmente no sandbox isolado.',
-    detailNote: 'Bloqueio automático de patches que violem DRY ou vazem infraestrutura no Core Domain.',
+      'boundary-guard e dry-audit procuram padrões heurísticos em arquivos TypeScript/JavaScript. Não são análise AST, não recebem incidentes, não executam testes e não abrem Pull Requests.',
+    detailNote: 'Os resultados são sugestões heurísticas e podem gerar falsos positivos ou deixar casos passarem.',
   },
   {
     id: 'ast-languages',
-    category: 'Análise AST',
-    question: 'Quais linguagens de programação são suportadas pela análise de AST?',
+    category: 'Estado do produto',
+    question: 'Quais linguagens são suportadas?',
     answer:
-      'O analisador contextual via AST do Hexatriage oferece suporte nativo para TypeScript/JavaScript, Python, Go, Java e Rust — permitindo correlacionar stack traces, assinaturas de contratos e histórico de commits em monorepos ou microsserviços.',
-    detailNote: 'Linguagens suportadas: TypeScript, Python, Go, Java e Rust.',
+      'A CLI percorre arquivos .ts, .tsx, .js e .jsx e aplica regras de texto. Python, Go, Java e Rust, análise AST e correlação com histórico Git ainda não estão implementados.',
+    detailNote: 'Extensão de arquivo reconhecida não significa suporte semântico à linguagem.',
   },
   {
     id: 'self-hosted-vs-cloud',
     category: 'Self-Hosted vs. Cloud',
-    question: 'Qual a diferença prática entre rodar Self-Hosted (Community) e usar o Pro Cloud?',
+    question: 'O que está disponível no Community e no Pro Cloud?',
     answer:
-      'No Community (Self-Hosted), você executa o container Docker em um único repositório usando sua própria chave de API ou Ollama local sem custo de licença. No Pro Cloud, o Hexatriage gerencia filas de webhooks, sandboxes efêmeros paralelos, conectores Datadog/Slack e até 100 PRs validados/mês para múltiplos repositórios.',
-    detailNote: 'Mesmo motor Apache-2.0 no núcleo: migre do Docker local para a Cloud sem reescrever regras.',
+      'O Community corresponde ao código open-source e à CLI local descritos no quickstart. Pro Cloud é apenas um plano futuro: não existe serviço hospedado, fila de webhooks ou sandbox gerenciado.',
+    detailNote: 'Não há preços, limites ou provisionamento Cloud disponíveis neste protótipo.',
   },
   {
     id: 'security-human-loop',
     category: 'Segurança',
-    question: 'O Hexatriage pode fazer merge automático em produção se todos os testes passarem?',
+    question: 'O Hexatriage pode criar ou fazer merge de Pull Requests?',
     answer:
-      'Não. Por decisão arquitetural rígida, auto-merge é proibido em todos os planos. O Hexatriage entrega o Pull Request validado com explicação técnica, Blast Radius e plano de rollback, cabendo sempre a um humano aprovar o merge na main.',
-    detailNote: 'Política imutável: autoMerge: false em Community, Pro Cloud e Enterprise.',
+      'Não. A CLI atual não cria branches, Pull Requests ou merges. O pr-evidence apenas formata dados de entrada e não verifica se as evidências são verdadeiras.',
+    detailNote: 'Qualquer integração Git futura deverá exigir revisão humana e manter autoMerge: false.',
   },
 ];
 

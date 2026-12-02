@@ -45,7 +45,7 @@ export const PR_SIMULATION_META = {
   repository: 'piloto/ops-management-saas',
   sourceBranch: 'hexaflow/n3-ops422-clean-code',
   targetBranch: 'main',
-  author: 'hexaflow-ops[bot]',
+  author: 'hexaflow-demo[bot]',
   commitSha: '9f4c21e',
   ticketRef: 'ITIL OPS-422 · N3 Sandbox',
   totalAdditions: 28,

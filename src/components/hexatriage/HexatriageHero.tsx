@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bot,
   Check,
-  CheckCircle2,
   Copy,
   GitBranch,
   GitCommitHorizontal,
@@ -21,10 +20,10 @@ import {
 import { GlossaryText, TechTerm } from '../TechTerm';
 
 interface HexatriageHeroProps {
-  onStartCloud: () => void;
+  onShowQuickstart: () => void;
 }
 
-export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
+export function HexatriageHero({ onShowQuickstart }: HexatriageHeroProps) {
   const [activeTabId, setActiveTabId] = useState<SimulationTabId>('ingest');
   const [copiedDocker, setCopiedDocker] = useState(false);
 
@@ -51,34 +50,34 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
               <p className="font-mono text-xs font-medium tracking-wide text-cyan-700 dark:text-[#06B6D4]">
-                <GlossaryText text="Open-Source Core • Self-Hosted ou Cloud" />
+                <GlossaryText text="CLI open-source · execução local" />
               </p>
 
               <h1
                 className="mt-4 font-bold tracking-tight text-slate-950 dark:text-white leading-[1.1]"
                 style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.4rem)', textWrap: 'balance' }}
               >
-                Engenharia que se auto-repara em produção.
+                Verificadores locais para limites de arquitetura e dados sensíveis.
               </h1>
 
               <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                <GlossaryText text="Triagem, diagnóstico via AST e pull requests automáticos conectados diretamente ao seu repositório e observabilidade. Open-source no core, construído para escalar." />
+                <GlossaryText text="HexaFlow reúne verificadores heurísticos, redação local e formatação de evidências. Um receiver experimental aceita alertas Sentry event_alert assinados; análise de repositório, IA, sandbox e criação de Pull Requests ainda não estão implementados." />
               </p>
 
               {/* CTAs */}
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  data-testid="hero-cloud-cta"
-                  onClick={onStartCloud}
+                  data-testid="hero-quickstart-cta"
+                  onClick={onShowQuickstart}
                   className="inline-flex items-center justify-center gap-2 rounded-md bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white hover:bg-[#6D28D9] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-[#06B6D4]"
                 >
-                  <span>Começar na Cloud Grátis</span>
+                  <span>Ver quickstart local</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
                 <a
-                  href="https://github.com/hexatriage/engine"
+                  href="https://github.com/vinimartins/hexatriage"
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="hero-github-cta"
@@ -134,19 +133,19 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-[#10B981] shrink-0" aria-hidden="true" />
                 <span>
-                  Zero <TechTerm termKey="auto_merge">auto-merge</TechTerm> em produção
+                  Sem ações Git remotas
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-[#10B981] shrink-0" aria-hidden="true" />
                 <span>
-                  <TechTerm termKey="byok">BYOK</TechTerm> ou <TechTerm termKey="ollama">Ollama</TechTerm> local
+                  Sem chamadas de IA no CLI
                 </span>
               </span>
             </div>
           </div>
 
-          {/* Right Column: Interactive Live Simulation Widget */}
+              {/* Right Column: Static example fixtures */}
           <div className="lg:col-span-6 flex flex-col">
             <div
               data-testid="live-simulation-widget"
@@ -156,12 +155,12 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] px-4 py-3 font-mono text-xs">
                 <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
                   <Terminal className="h-3.5 w-3.5 text-[#7C3AED] shrink-0" aria-hidden="true" />
-                  <span>Hexatriage // Autonomous Engine v1.0</span>
+                  <span>HexaTriage // demonstração estática</span>
                 </div>
                 <span
                   className={`font-medium ${
                     activeTab.badgeVariant === 'emerald'
-                      ? 'text-emerald-700 dark:text-[#10B981]'
+                      ? 'text-amber-700 dark:text-amber-300'
                       : activeTab.badgeVariant === 'violet'
                       ? 'text-violet-700 dark:text-[#A78BFA]'
                       : 'text-cyan-700 dark:text-[#06B6D4]'
@@ -171,10 +170,10 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
                 </span>
               </div>
 
-              {/* 3 Interactive Incident Lifecycle Tabs */}
+              {/* Static concept examples, not connected workflows */}
               <div
                 role="tablist"
-                aria-label="Simulação do ciclo de vida do incidente"
+                  aria-label="Exemplos estáticos do produto planejado"
                 className="flex flex-col sm:flex-row border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-[#0B0F19]/70"
               >
                 {SIMULATION_TABS.map((tab) => {
@@ -285,7 +284,7 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
                   </div>
                 )}
 
-                {/* Tab 3: Validated PR #1428 */}
+                {/* Tab 3: Static PR concept fixture */}
                 {activeTab.id === 'pr' && activeTab.prHeader && activeTab.diffLines && (
                   <div data-testid="sim-panel-pr" className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-600/35 dark:border-[#10B981]/40 bg-emerald-50 dark:bg-[#10B981]/10 px-3.5 py-2.5">
@@ -298,8 +297,8 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
                           {activeTab.prHeader.number}: {activeTab.prHeader.title}
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-[#10B981]">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{activeTab.prHeader.testsBadge}</span>
                       </span>
                     </div>
@@ -336,12 +335,10 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
               <div className="flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] px-4 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <GitBranch className="h-3.5 w-3.5 text-cyan-700 dark:text-[#06B6D4]" aria-hidden="true" />
-                  <span>
-                    <TechTerm termKey="ports_adapters">Ports &amp; Adapters</TechTerm> verificados
-                  </span>
+                  <span>Exemplo estático · sem validação executada</span>
                 </span>
                 <span className="text-emerald-700 dark:text-[#10B981]">
-                  <TechTerm termKey="human_in_the_loop">Revisão humana obrigatória</TechTerm>
+                  Sem PR ou merge implementado
                 </span>
               </div>
             </div>
@@ -352,10 +349,10 @@ export function HexatriageHero({ onStartCloud }: HexatriageHeroProps) {
         <div className="mt-10 border-t border-slate-200 dark:border-slate-800/80 pt-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-              Conectores nativos e stack suportada
+              Sentry experimental · demais conectores planejados
             </span>
             <ul
-              aria-label="Integrações suportadas"
+              aria-label="Conectores planejados, ainda não implementados"
               className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs font-medium text-slate-800 dark:text-slate-200"
             >
               {INTEGRATIONS_STRIP.map((integration, idx) => (

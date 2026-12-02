@@ -9,38 +9,35 @@ import {
   Github,
   ShieldCheck,
 } from 'lucide-react';
-import { README_MANIFESTO_SNIPPET } from '../utils/heroCliLogic';
+import { README_STATUS_SNIPPET } from '../utils/heroCliLogic';
 import { GitHubStarsWidget } from './GitHubStarsWidget';
 import { RevealSection } from './RevealSection';
 import { GlossaryText } from './TechTerm';
 
-interface OpenCoreSectionProps {
-  onSelectCloud: () => void;
-}
-
 type OssCardTab = 'modules' | 'manifesto';
 
 const OPEN_SOURCE_ITEMS = [
-  'Rode 100% na sua infraestrutura usando modelos locais (Ollama) ou suas próprias chaves de API (BYOK)',
-  'Zero lock-in: 4 módulos independentes (boundary-guard, dry-audit, pii-redactor, pr-evidence)',
-  'Pronto para escalar: comece com 1 worker no monolito e evolua para múltiplos microsserviços',
-  'Memória arquitetural versionada no Git (AGENTS.md, .hexaflow/rules.json) com autoMerge: false',
+  'CLI local com verificadores heurísticos de fronteiras e duplicação',
+  'Redator heurístico para formatos conhecidos; não é garantia de segurança',
+  'Relatório de evidências a partir de dados fornecidos pelo usuário',
+  'Receiver Sentry event_alert experimental; grava campos normalizados em JSONL local',
+  'Análise AST, IA, sandbox e ações Git remotas ainda não implementadas',
 ];
 
 const B2B_ENTERPRISE_ITEMS = [
-  'Pro Cloud ($49–$199/mês): sandboxes automáticos, filas e multi-repositório sem manter workers',
-  'Enterprise: VPC Peering, Zero-Data Retention e controle RBAC de aprovação de PRs',
-  'Conectores nativos com Sentry, Datadog, CloudWatch, Zoho/Zendesk, Jira e GitHub/GitLab',
-  'Memória Histórica de Incidentes compartilhada com isolamento por tenant corporativo',
+  'Planos futuros; serviço Cloud e implantação Enterprise não estão disponíveis',
+  'Preço, limites e escopo ainda não definidos',
+  'Somente receiver experimental Sentry event_alert; nenhum conector Git',
+  'Não há contrato, SLA ou funcionalidade de compliance disponível',
 ];
 
-export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
+export function OpenCoreSection() {
   const [ossTab, setOssTab] = useState<OssCardTab>('modules');
   const [copiedManifesto, setCopiedManifesto] = useState(false);
 
   const handleCopyManifesto = async () => {
     try {
-      await navigator.clipboard.writeText(README_MANIFESTO_SNIPPET);
+      await navigator.clipboard.writeText(README_STATUS_SNIPPET);
       setCopiedManifesto(true);
       window.setTimeout(() => setCopiedManifesto(false), 2200);
     } catch {
@@ -56,16 +53,16 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <RevealSection className="max-w-3xl">
           <p className="font-mono text-xs font-medium text-sky-400">
-            Open-Core Transparente · Self-Hosted vs. Cloud Gerenciada
+            CLI Open-Source · status atual
           </p>
           <h2
             className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Seu código-fonte e logs ficam sob seu controle — na sua infra ou na nossa Cloud.
+            O que está disponível localmente — sem promessas de serviço hospedado.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-300">
-            <GlossaryText text="O motor open-source roda 100% self-hosted via Docker ou CLI com Ollama/BYOK. Quando o time cresce e não quer gerenciar filas, workers e sandboxes multi-repo, a camada Cloud entra sem reescrever nada." />
+            <GlossaryText text="A CLI roda localmente via npm/tsx ou Docker. Um receiver experimental recebe Sentry event_alert assinados e grava JSONL local. Ollama, BYOK, análise de código, sandboxes e Cloud ainda não foram implementados." />
           </p>
         </RevealSection>
 
@@ -123,10 +120,10 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
                 {ossTab === 'modules' ? (
                   <>
                     <h3 className="mt-5 text-xl font-semibold text-slate-50">
-                      Motor autônomo com Ollama, BYOK e zero lock-in
+                      Verificadores locais experimentais
                     </h3>
                     <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
-                      <GlossaryText text="Escuta webhooks de observabilidade, cruza stack trace com AST e entrega PRs validados rodando 100% dentro da sua infraestrutura via Docker ou CLI." />
+                      <GlossaryText text="Executa verificações heurísticas em arquivos locais. O receiver Sentry apenas normaliza e persiste eventos; não analisa o repositório ou abre Pull Requests." />
                     </p>
 
                     <ul className="mt-6 space-y-2.5 border-t border-slate-800 pt-5 text-sm text-slate-200">
@@ -148,10 +145,10 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
                       className="rounded-lg border border-slate-800 bg-[#040507] p-4 font-mono text-[11.5px] leading-relaxed text-slate-200"
                     >
                       <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5 text-slate-400">
-                        <span>README.md · Manifesto Open-Source</span>
+                        <span>README.md · estado da entrega</span>
                         <button
                           type="button"
-                          data-testid="copy-readme-manifesto"
+                          data-testid="copy-readme-status"
                           onClick={handleCopyManifesto}
                           className="inline-flex items-center gap-1 rounded border border-slate-700 bg-[#0A0B0E] px-2 py-1 text-[11px] text-slate-200 hover:border-sky-400/60 hover:text-white transition-colors cursor-pointer"
                         >
@@ -169,7 +166,7 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
                         </button>
                       </div>
                       <pre className="mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap text-slate-200">
-                        {README_MANIFESTO_SNIPPET}
+                        {README_STATUS_SNIPPET}
                       </pre>
                     </div>
                   </div>
@@ -187,10 +184,10 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
                   </div>
                   <div className="mt-2 space-y-1 leading-5">
                     <div className="text-sky-300 truncate">
-                      docker run --rm -v $(pwd):/repo ghcr.io/hexaflow-ops/core:latest check /repo
+                      docker build -f docker/Dockerfile -t hexaflow-cli:local . && docker run --rm -v "$PWD":/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/
                     </div>
                     <div className="text-slate-300 truncate">
-                      npx tsx cli/hexaflow.ts check --only=boundary-guard,dry-audit src/
+                      npx --yes tsx cli/hexaflow.ts check --only=boundary-guard,dry-audit src/
                     </div>
                   </div>
                 </div>
@@ -206,7 +203,7 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
             </article>
           </RevealSection>
 
-          {/* Lado B: Pro Cloud & Enterprise */}
+          {/* Planos futuros */}
           <RevealSection delay={0.12} className="h-full">
             <article
               data-testid="open-core-b2b-card"
@@ -216,16 +213,16 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
                 <div className="flex items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-2 font-mono text-xs font-medium text-sky-300">
                     <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Lado B · Pro Cloud &amp; Enterprise</span>
+                    <span>Planos futuros · indisponíveis</span>
                   </span>
                   <ShieldCheck className="h-5 w-5 text-sky-400 shrink-0" aria-hidden="true" />
                 </div>
 
                 <h3 className="mt-4 text-xl font-semibold text-slate-50">
-                  Escale para múltiplos repositórios sem manter workers ou sandboxes
+                  Cloud e Enterprise ainda não disponíveis.
                 </h3>
                 <p className="mt-2.5 text-sm leading-relaxed text-slate-200">
-                  <GlossaryText text="Para Tech Leads que querem sandboxes automáticos na Pro Cloud ($49–$199/mês) e CTOs que exigem VPC Peering, Zero-Data Retention e governança de aprovação em escala Enterprise." />
+                  <GlossaryText text="Essas opções são objetivos de produto; não há serviço, contrato, preço ou prazo de lançamento definido." />
                 </p>
 
                 <ul className="mt-6 space-y-2.5 border-t border-slate-700/80 pt-5 text-sm text-slate-200">
@@ -243,10 +240,11 @@ export function OpenCoreSection({ onSelectCloud }: OpenCoreSectionProps) {
               <div className="mt-6 pt-2">
                 <button
                   type="button"
-                  onClick={onSelectCloud}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-sky-400 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-sky-300 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                  disabled
+                  title="Este serviço ainda não está disponível."
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-slate-600 bg-slate-800 px-4 py-3 text-sm font-semibold text-slate-400 whitespace-nowrap shrink-0 cursor-not-allowed"
                 >
-                  <span>Começar na Cloud (Grátis)</span>
+                  <span>Indisponível no protótipo</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>

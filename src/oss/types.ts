@@ -6,7 +6,7 @@ export type OssModuleId =
 
 export interface OssModuleMeta {
   id: OssModuleId;
-  packageName: string;
+  sourcePath: string;
   shortName: string;
   cliCommand: string;
   tagline: string;
@@ -83,7 +83,8 @@ export interface PiiRedactionResult {
   totalMatches: number;
   categoriesCount: Partial<Record<PiiCategory, number>>;
   matches: PiiMatch[];
-  safeForLlmAndLogs: boolean;
+  allDetectedMatchesRedacted: true;
+  coverage: 'heuristic';
 }
 
 export interface PrEvidenceInput {

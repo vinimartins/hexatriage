@@ -785,7 +785,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Gestão Operacional',
     summary:
       'Framework corporativo que organiza chamados em níveis progressivos: N1 (triagem e SLA), N2 (investigação de causa raiz) e N3 (engenharia de correção e testes).',
-    impact: 'Garante rastreabilidade ponta a ponta entre o incidente aberto e o Pull Request entregue.',
+    impact: 'A CLI não integra chamados, incidentes ou Pull Requests.',
   },
   hexagonal: {
     key: 'hexagonal',
@@ -793,7 +793,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Arquitetura de Software',
     summary:
       'Modelo estrutural que isola as regras de negócio (Core Domain) no centro da aplicação, comunicando-se com o mundo externo apenas por contratos bem definidos.',
-    impact: 'Impede que mudanças em APIs, bancos ou filas quebrem a lógica principal da empresa.',
+    impact: 'É um padrão de projeto; os verificadores atuais cobrem apenas heurísticas configuradas.',
   },
   ports_adapters: {
     key: 'ports_adapters',
@@ -801,7 +801,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Arquitetura Hexagonal',
     summary:
       'Ports são interfaces abstratas de entrada/saída; Adapters são as implementações concretas que conectam o domínio a serviços externos como bancos, webhooks ou Git.',
-    impact: 'Bloqueia importações diretas de SDKs ou infraestrutura dentro do núcleo de negócio.',
+    impact: 'boundary-guard faz verificações heurísticas de imports; não garante isolamento completo.',
   },
   dry: {
     key: 'dry',
@@ -809,7 +809,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Qualidade & Dívida Técnica',
     summary:
       'Princípio que exige que cada regra ou política exista em uma única fonte canônica de verdade, evitando trechos duplicados espalhados pelo repositório.',
-    impact: 'Auditoria automática reaproveita políticas e contratos existentes antes de gerar um patch.',
+    impact: 'dry-audit procura alguns padrões textuais configurados; não gera patches.',
   },
   clean_code: {
     key: 'clean_code',
@@ -825,7 +825,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Diagnóstico Técnico',
     summary:
       'Análise técnica que comprova a origem exata de um bug ou incidente antes de propor qualquer alteração de código.',
-    impact: 'Todo PR gerado nasce acompanhado do laudo de causa raiz reproduzido em sandbox.',
+    impact: 'RCA automatizada e reprodução em sandbox ainda não estão implementadas.',
   },
   blast_radius: {
     key: 'blast_radius',
@@ -833,7 +833,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança de Mudança',
     summary:
       'Escopo máximo de arquivos, módulos ou serviços que uma alteração pode afetar caso algo dê errado.',
-    impact: 'Contido na etapa de diagnóstico para impedir que um bug simples vire uma refatoração arriscada.',
+    impact: 'O produto ainda não calcula dependências ou blast radius.',
   },
   human_in_the_loop: {
     key: 'human_in_the_loop',
@@ -841,7 +841,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Governança Corporativa',
     summary:
       'Modelo em que a automação prepara diagnóstico, patch e testes, mas a decisão final de aprovar e publicar em produção é sempre humana.',
-    impact: 'Zero merge automático: apenas engenheiros ou Tech Leads aprovam o Pull Request.',
+    impact: 'A CLI não cria patches, Pull Requests ou merges; qualquer integração Git futura exigirá revisão humana.',
   },
   sandbox: {
     key: 'sandbox',
@@ -849,7 +849,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança & Isolamento',
     summary:
       'Ambiente efêmero isolado da rede e do banco de produção onde o erro é reproduzido e a suíte de testes valida a correção com segurança.',
-    impact: 'Protege dados reais e garante que nenhum comando experimental afete clientes.',
+    impact: 'Nenhum sandbox de correção ou execução isolada de testes está implementado.',
   },
   sla: {
     key: 'sla',
@@ -857,7 +857,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Operação & Confiabilidade',
     summary:
       'Acordo de nível de serviço que define prazos máximos de resposta, triagem e disponibilidade para incidentes corporativos.',
-    impact: 'Prioriza automaticamente incidentes críticos mantendo auditoria e governança.',
+    impact: 'O CLI não recebe incidentes nem acompanha SLAs.',
   },
   e2e: {
     key: 'e2e',
@@ -865,7 +865,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Validação Contínua',
     summary:
       'Testes que validam o fluxo completo de ponta a ponta — da entrada do evento até a persistência e integração externa.',
-    impact: 'Nenhum Pull Request é aberto sem comprovar que o fluxo crítico passa integralmente.',
+    impact: 'A CLI não executa suítes E2E nem abre Pull Requests.',
   },
   ast: {
     key: 'ast',
@@ -873,7 +873,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Análise Estática de Código',
     summary:
       'Árvore sintática abstrata que representa a estrutura exata do código-fonte (funções, tipos, imports e chamadas) sem depender de "chutes" por texto.',
-    impact: 'Permite mapear dependências reais, isolar a causa raiz e validar fronteiras hexagonais.',
+    impact: 'Análise AST e correlação de causa raiz ainda não estão implementadas.',
   },
   pii: {
     key: 'pii',
@@ -881,7 +881,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Privacidade & Compliance',
     summary:
       'Informações que identificam pessoas ou expõem segredos (CPF, telefone, e-mail, tokens, URIs de banco) presentes em logs e payloads.',
-    impact: 'Mascaradas automaticamente na entrada antes de qualquer análise ou inferência.',
+    impact: 'O redator local reconhece apenas padrões conhecidos; não garante remoção completa de dados sensíveis.',
   },
   core_domain: {
     key: 'core_domain',
@@ -889,7 +889,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Arquitetura Hexagonal',
     summary:
       'Núcleo central que concentra as regras de negócio exclusivas da aplicação, sem importar bibliotecas HTTP, bancos de dados ou SDKs externos.',
-    impact: 'Permanece 100% blindado contra acoplamento com infraestrutura (Zero Infra Imports).',
+    impact: 'O guard verifica padrões heurísticos de import em caminhos configurados; falsos positivos e negativos são possíveis.',
   },
   value_object: {
     key: 'value_object',
@@ -937,7 +937,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Processamento Assíncrono',
     summary:
       'Processos ou funções distribuídas que escutam filas e webhooks em segundo plano para processar eventos sem travar a API principal.',
-    impact: 'Eventos são sanitizados na fronteira antes de acionar a análise AST.',
+    impact: 'Há um receiver experimental para Sentry event_alert; demais conectores e o fluxo de diagnóstico não existem.',
   },
   open_core: {
     key: 'open_core',
@@ -945,15 +945,15 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Modelo Open-Source',
     summary:
       'Modelo em que o motor principal é 100% código aberto (auditoria livre no GitHub), enquanto recursos gerenciados em nuvem e governança corporativa são opcionais.',
-    impact: 'Você valida e roda o mesmo motor localmente sem depender de caixa-preta.',
+    impact: 'Este repositório disponibiliza CLI open-source e um receiver experimental, mas não o motor de diagnóstico ou reparo.',
   },
   self_hosted: {
     key: 'self_hosted',
     term: 'Self-Hosted',
     category: 'Implantação & Soberania',
     summary:
-      'Execução integral da plataforma dentro dos seus próprios servidores ou máquina local via Docker, sem trafegar código para infraestrutura externa.',
-    impact: 'Controle total sobre rede, chaves de IA e dados sensíveis no plano Community.',
+      'Execução de software em infraestrutura controlada por você. Neste repositório, apenas os verificadores CLI podem ser executados localmente via Docker.',
+    impact: 'O CLI não envia os arquivos analisados a um serviço HexaFlow nem usa provedores de IA.',
   },
   pull_request: {
     key: 'pull_request',
@@ -961,7 +961,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Fluxo Git & Code Review',
     summary:
       'Solicitação formal no GitHub ou GitLab que agrupa uma correção em branch separada para revisão técnica antes de entrar no código principal.',
-    impact: 'O Hexatriage entrega o PR já testado, com diagnóstico de causa raiz e plano de rollback.',
+    impact: 'A CLI não cria Pull Requests; a integração permanece planejada.',
   },
   webhook: {
     key: 'webhook',
@@ -969,7 +969,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Integração em Tempo Real',
     summary:
       'Chamada HTTP automática disparada por serviços como Sentry, Stripe ou Datadog no instante exato em que ocorre um erro ou evento.',
-    impact: 'Dispara a triagem autônoma em milissegundos sem precisar consultar logs manualmente.',
+    impact: 'O receiver aceita apenas Sentry event_alert experimental; ele não inicia análise de repositório ou reparo.',
   },
   byok: {
     key: 'byok',
@@ -977,7 +977,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Soberania de IA',
     summary:
       'Sigla para "Traga Sua Própria Chave": você conecta diretamente suas credenciais da OpenAI, Anthropic ou Gemini sem intermediários.',
-    impact: 'Zero markup sobre tokens e controle direto de faturamento e privacidade no seu provedor.',
+    impact: 'BYOK não está disponível: nenhuma integração de modelo de IA está implementada.',
   },
   ollama: {
     key: 'ollama',
@@ -985,7 +985,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'IA On-Premise',
     summary:
       'Ferramenta open-source para executar modelos de linguagem (LLMs) localmente na sua própria máquina ou servidor privado, sem acesso à internet.',
-    impact: 'Permite análise de incidentes com 100% dos dados permanecendo dentro da sua rede.',
+    impact: 'Ollama não está integrado ao produto atual.',
   },
   auto_merge: {
     key: 'auto_merge',
@@ -993,7 +993,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança em Produção',
     summary:
       'Prática arriscada em que uma automação aplica código diretamente na branch principal (`main`) sem revisão de um engenheiro.',
-    impact: 'No Hexatriage, `autoMerge: false` é uma trava arquitetural obrigatória em todos os planos.',
+    impact: 'A CLI não executa operações Git remotas; não há fluxo de PR ou merge implementado.',
   },
   zero_data_retention: {
     key: 'zero_data_retention',
@@ -1001,7 +1001,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Privacidade & Compliance',
     summary:
       'Política técnica e contratual que proíbe armazenar logs, trechos de código ou diffs após o processamento — e impede uso para treinar modelos externos.',
-    impact: 'Seu código proprietário nunca alimenta bases de treinamento de terceiros.',
+    impact: 'Zero-Data Retention não é uma funcionalidade ou garantia deste protótipo.',
   },
   stack_trace: {
     key: 'stack_trace',
@@ -1009,7 +1009,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Diagnóstico de Erros',
     summary:
       'Rastro completo da sequência de chamadas de funções no momento em que ocorreu uma exceção, indicando arquivo e linha exata da falha.',
-    impact: 'Cruzado diretamente com a AST e o histórico de commits para isolar a causa raiz.',
+    impact: 'Alguns frames de Sentry são normalizados; não há correlação com AST ou histórico Git.',
   },
   hmac: {
     key: 'hmac',
@@ -1017,7 +1017,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança de Webhooks',
     summary:
       'Assinatura criptográfica gerada com chave secreta compartilhada para autenticar que o webhook realmente veio de uma origem confiável.',
-    impact: 'Bloqueia payloads forjados ou adulterados antes mesmo de entrarem na fila de triagem.',
+    impact: 'Verificação HMAC-SHA256 do Sentry Hook está implementada experimentalmente; outros webhooks não estão.',
   },
   backoff: {
     key: 'backoff',
@@ -1033,7 +1033,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Liberdade Arquitetural',
     summary:
       'Dependência rígida de um único fornecedor ou plataforma proprietária que torna difícil ou caro migrar seu código e fluxo depois.',
-    impact: 'Núcleo Apache 2.0, BYOK e Ollama garantem liberdade para rodar local ou na Cloud.',
+    impact: 'O código publicado usa Apache-2.0; BYOK e Ollama não estão implementados.',
   },
   vpc_peering: {
     key: 'vpc_peering',
@@ -1041,7 +1041,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Infraestrutura Enterprise',
     summary:
       'Interconexão privada direta entre redes na nuvem com executores isolados, evitando que código e logs trafeguem pela internet pública.',
-    impact: 'Atende requisitos rígidos de segurança bancária, LGPD e compliance corporativo.',
+    impact: 'VPC Peering e requisitos de compliance corporativo não fazem parte do produto atual.',
   },
   sso_rbac: {
     key: 'sso_rbac',
@@ -1049,7 +1049,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Controle de Acesso',
     summary:
       'Login único corporativo (Single Sign-On via SAML) combinado com permissões baseadas em função (Role-Based Access Control) para auditoria.',
-    impact: 'Define com precisão quem na organização pode aprovar e revisar alterações críticas.',
+    impact: 'SSO e RBAC não estão implementados.',
   },
   monorepo: {
     key: 'monorepo',
@@ -1057,7 +1057,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Topologia de Código',
     summary:
       'Monorepos reúnem vários pacotes/serviços em um único repositório Git; microsserviços dividem o sistema em serviços independentes conectados por rede.',
-    impact: 'A análise AST e cross-repo rastreia impactos entre serviços sem perder contexto.',
+    impact: 'O CLI trabalha sobre arquivos locais; AST e análise cross-repo não estão disponíveis.',
   },
   docker: {
     key: 'docker',
@@ -1065,7 +1065,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Empacotamento & Execução',
     summary:
       'Plataforma de containers que empacota o motor com todas as dependências em uma imagem portátil e isolada, pronta para rodar em um comando.',
-    impact: 'Permite subir o Hexatriage localmente em segundos com isolamento garantido.',
+    impact: 'A imagem local executa a CLI; não é um sandbox de correção nem garante isolamento dos testes.',
   },
   apache_2: {
     key: 'apache_2',
@@ -1073,7 +1073,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Licenciamento Open-Source',
     summary:
       'Licença open-source permissiva amplamente adotada em infraestrutura corporativa, permitindo uso comercial, inspeção e modificação com proteção de patentes.',
-    impact: 'Garante uso seguro e auditável em empresas sem restrições virais de código.',
+    impact: 'A licença define permissões e condições de uso; não é uma garantia de segurança ou conformidade.',
   },
   observabilidade: {
     key: 'observabilidade',
@@ -1081,7 +1081,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Monitoramento em Produção',
     summary:
       'Conjunto de sinais emitidos pelo sistema em produção (erros no Sentry, latência p99 no Datadog, alarmes no CloudWatch e breadcrumbs) para entender falhas.',
-    impact: 'Alimenta o Hexatriage com contexto real no segundo em que um incidente acontece.',
+    impact: 'Há apenas um receiver experimental Sentry event_alert; outros conectores de observabilidade não estão implementados.',
   },
   rollback: {
     key: 'rollback',
@@ -1089,15 +1089,15 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança de Deploy',
     summary:
       'Procedimento seguro e documentado para desfazer imediatamente uma alteração caso surjam anomalias após o deploy.',
-    impact: 'Todo Pull Request validado já inclui instruções claras de reversão segura.',
+    impact: 'O produto não gera Pull Requests ou planos de rollback.',
   },
   deterministic: {
     key: 'deterministic',
     term: 'Análise Determinística',
     category: 'Confiabilidade Técnica',
     summary:
-      'Processo baseado em regras verificáveis (AST, contratos e testes reais) que produz resultados consistentes e auditáveis, em vez de "adivinhações".',
-    impact: 'Reduz alucinações e ruído antes mesmo de abrir um Pull Request para o time.',
+      'Processo que aplica regras definidas para obter resultados repetíveis; regras heurísticas ainda podem produzir falsos positivos e negativos.',
+    impact: 'Os verificadores atuais não usam AST, contratos de execução ou testes reais.',
   },
   dto: {
     key: 'dto',

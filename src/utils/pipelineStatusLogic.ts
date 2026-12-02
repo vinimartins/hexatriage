@@ -26,9 +26,9 @@ export interface PipelineChannelStatus {
 }
 
 export const CORE_OPEN_SOURCE_REPO = {
-  slug: 'hexaflow-ops/core-open-source',
-  href: '#open-core',
-  license: 'Apache-2.0 · Código Auditável',
+  slug: 'vinimartins/hexatriage',
+  href: 'https://github.com/vinimartins/hexatriage',
+  license: 'Apache-2.0 · CLI e verificadores heurísticos',
 } as const;
 
 export const PIPELINE_STATUS_CHANNELS: PipelineChannelStatus[] = [

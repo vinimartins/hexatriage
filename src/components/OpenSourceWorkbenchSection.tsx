@@ -116,7 +116,7 @@ export function OpenSourceWorkbenchSection() {
           quickstart.cliCommand,
           '',
           '# 2. Sanitizar log antes de abrir ticket ou prompt:',
-          'npx tsx cli/hexaflow.ts redact logs/incidente.log',
+          'npx --yes tsx cli/hexaflow.ts redact logs/incidente.log',
         ].join('\n')
       : quickstartTab === 'ci'
       ? quickstart.ciWorkflowYaml
@@ -192,7 +192,7 @@ export function OpenSourceWorkbenchSection() {
             <div className="mt-4 flex flex-col gap-3 border-t border-slate-800/80 pt-3.5 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                  <span className="font-semibold text-slate-100">{activeMeta.packageName}</span>
+                  <span className="font-semibold text-slate-100">{activeMeta.sourcePath}</span>
                   <span className="text-slate-600" aria-hidden="true">·</span>
                   <span className="text-slate-400">{activeMeta.standaloneBenefit}</span>
                 </div>

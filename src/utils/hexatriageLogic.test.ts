@@ -19,16 +19,17 @@ import {
 } from './hexatriageLogic';
 import { TECHNICAL_GLOSSARY, tokenizeGlossaryText } from './pipelineLogic';
 
-test('live simulation exposes 3 incident lifecycle tabs with validated PR #1428', () => {
+test('demo exposes 3 static incident lifecycle fixtures without claiming a real PR', () => {
   assert.equal(SIMULATION_TABS.length, 3);
   assert.deepEqual(
     SIMULATION_TABS.map((t) => t.id),
     ['ingest', 'ast', 'pr']
   );
   const prTab = getSimulationTabById('pr');
-  assert.equal(prTab.prHeader?.number, 'PR #1428');
-  assert.equal(prTab.prHeader?.testsBadge, '42/42 Sandbox Tests Passed');
-  assert.ok(DOCKER_QUICKSTART_COMMAND.includes('ghcr.io/hexatriage/engine:latest'));
+  assert.equal(prTab.prHeader?.number, 'EXEMPLO');
+  assert.equal(prTab.prHeader?.testsBadge, 'Testes não executados');
+  assert.match(prTab.summary, /não gera patch/);
+  assert.ok(DOCKER_QUICKSTART_COMMAND.includes('docker build -f docker/Dockerfile'));
   assert.equal(INTEGRATIONS_STRIP.length, 7);
 });
 
@@ -44,27 +45,25 @@ test('how-it-works pillars, security principles, and hexagonal diagram nodes are
   assert.equal(outbound.length, 2);
 
   const sentry = getHexagonalNodeById('sentry');
-  assert.equal(sentry.label, 'Sentry');
+  assert.equal(sentry.label, 'Sentry event_alert · experimental');
   assert.equal(isNodeConnectedTo('sentry', 'ast-analyzer'), true);
   assert.equal(isNodeConnectedTo('sentry', 'slack'), false);
 });
 
-test('pricing tiers and FAQ cover Community, Pro Cloud, Enterprise, and AST languages', () => {
+test('pricing distinguishes the available CLI from planned hosted tiers', () => {
   assert.deepEqual(
     HEXATRIAGE_TIERS.map((t) => t.id),
     ['community', 'pro', 'enterprise']
   );
-  assert.equal(HEXATRIAGE_TIERS[0].price, 'R$ 0');
-  assert.equal(HEXATRIAGE_TIERS[1].price, 'US$ 99');
-  assert.equal(HEXATRIAGE_TIERS[1].highlighted, true);
-  assert.equal(HEXATRIAGE_TIERS[2].price, 'Sob consulta');
+  assert.equal(HEXATRIAGE_TIERS[0].price, 'Gratuito');
+  assert.equal(HEXATRIAGE_TIERS[1].price, 'Planejado');
+  assert.equal(HEXATRIAGE_TIERS[1].highlighted, undefined);
+  assert.equal(HEXATRIAGE_TIERS[2].price, 'Planejado');
 
   const astFaq = HEXATRIAGE_FAQS.find((f) => f.id === 'ast-languages');
-  assert.ok(astFaq?.answer.includes('TypeScript'));
-  assert.ok(astFaq?.answer.includes('Python'));
-  assert.ok(astFaq?.answer.includes('Go'));
-  assert.ok(astFaq?.answer.includes('Java'));
-  assert.ok(astFaq?.answer.includes('Rust'));
+  assert.ok(astFaq?.answer.includes('.ts'));
+  assert.ok(astFaq?.answer.includes('não estão implementados'));
+  assert.ok(HEXATRIAGE_TIERS[1].description.includes('não há serviço Cloud'));
 
   assert.deepEqual(toggleAccordionId(['a'], 'b'), ['a', 'b']);
   assert.deepEqual(toggleAccordionId(['a', 'b'], 'a'), ['b']);

@@ -3,46 +3,46 @@ import { ArchitectureException, OssModuleId, OssModuleMeta } from './types';
 export const OSS_MODULES: OssModuleMeta[] = [
   {
     id: 'boundary-guard',
-    packageName: '@hexaflow/boundary-guard',
+    sourcePath: 'src/oss/boundaryGuard.ts',
     shortName: 'boundary-guard',
-    cliCommand: 'npx tsx cli/hexaflow.ts check --only=boundary-guard src/',
+    cliCommand: 'npx --yes tsx cli/hexaflow.ts check --only=boundary-guard src/',
     tagline: 'Valida isolamento entre Core Domain, Ports e Adapters',
     problemSolved:
       'Impede que ORM, SDKs externos ou chamadas HTTP vazem para dentro da regra de negócio.',
-    standaloneBenefit: 'Adote apenas no pre-commit ou CI sem instalar orquestrador nem agentes.',
+    standaloneBenefit: 'Executa localmente via CLI sem orquestrador; não substitui análise de AST completa.',
     defaultEnabled: true,
   },
   {
     id: 'dry-audit',
-    packageName: '@hexaflow/dry-audit',
+    sourcePath: 'src/oss/dryAudit.ts',
     shortName: 'dry-audit',
-    cliCommand: 'npx tsx cli/hexaflow.ts check --only=dry-audit src/',
+    cliCommand: 'npx --yes tsx cli/hexaflow.ts check --only=dry-audit src/',
     tagline: 'Detecta helpers paralelos e exige reuso de contratos canônicos',
     problemSolved:
       'Sinaliza reimplementação inline de HMAC, backoff manual, locks ou validação repetida.',
-    standaloneBenefit: 'Funciona como gate leve de code review e linter arquitetural.',
+    standaloneBenefit: 'Heurísticas locais que podem ser executadas como gate experimental de review.',
     defaultEnabled: true,
   },
   {
     id: 'pii-redactor',
-    packageName: '@hexaflow/pii-redactor',
+    sourcePath: 'src/oss/piiRedactor.ts',
     shortName: 'pii-redactor',
-    cliCommand: 'npx tsx cli/hexaflow.ts redact logs/incidente.log',
+    cliCommand: 'npx --yes tsx cli/hexaflow.ts redact logs/incidente.log',
     tagline: 'Sanitiza CPF, CNPJ, JWT, chaves AWS/API e URIs antes de logs ou prompts',
     problemSolved:
       'Bloqueia exposição acidental de dados sensíveis ao enviar contexto de incidentes ou diffs.',
-    standaloneBenefit: 'Útil imediatamente em qualquer pipe Unix, CI ou triagem de logs.',
+    standaloneBenefit: 'Redige formatos conhecidos em arquivos; não prova que o conteúdo restante seja seguro.',
     defaultEnabled: true,
   },
   {
     id: 'pr-evidence',
-    packageName: '@hexaflow/pr-evidence',
+    sourcePath: 'src/oss/prEvidence.ts',
     shortName: 'pr-evidence',
-    cliCommand: 'npx tsx cli/hexaflow.ts evidence --ticket OPS-422',
+    cliCommand: 'npx --yes tsx cli/hexaflow.ts evidence --input=.hexaflow/pr-evidence.json',
     tagline: 'Gera e valida laudo de RCA, Blast Radius e trava auto_merge: false',
     problemSolved:
       'Garante que todo PR traga causa raiz, lista exata de arquivos afetados e checklist humano.',
-    standaloneBenefit: 'Padroniza revisão humana em GitHub/GitLab sem mudar sua esteira atual.',
+    standaloneBenefit: 'Formata campos fornecidos pelo usuário; não executa testes nem publica em GitHub/GitLab.',
     defaultEnabled: false,
   },
 ];
@@ -79,43 +79,66 @@ export function buildModularQuickstart(selectedModules: OssModuleId[]): {
   ciWorkflowYaml: string;
   rulesJson: string;
 } {
-  const safeModules: OssModuleId[] =
-    selectedModules.length > 0 ? selectedModules : ['boundary-guard'];
-  const onlyArg =
-    safeModules.length === OSS_MODULES.length
-      ? 'all'
-      : safeModules.join(',');
+  const safeModules: OssModuleId[] = Array.from(new Set(selectedModules)).filter((id) =>
+    OSS_MODULES.some((module) => module.id === id)
+  );
+  if (safeModules.length === 0) safeModules.push('boundary-guard');
 
-  const cliCommand =
-    safeModules.length === 1 && safeModules[0] === 'pii-redactor'
-      ? 'npx tsx cli/hexaflow.ts redact logs/incidente.log'
-      : safeModules.length === 1 && safeModules[0] === 'pr-evidence'
-      ? 'npx tsx cli/hexaflow.ts evidence --ticket OPS-422 --files src/adapters/WebhookAdapter.ts'
-      : `npx tsx cli/hexaflow.ts check --only=${onlyArg} src/`;
+  const checkModules = safeModules.filter(
+    (id): id is 'boundary-guard' | 'dry-audit' => id === 'boundary-guard' || id === 'dry-audit'
+  );
+  const cliCommands: string[] = [];
+  if (checkModules.length > 0) {
+    cliCommands.push(
+      `npx --yes tsx .hexaflow-cli/cli/hexaflow.ts check --only=${checkModules.join(',')} src/`
+    );
+  }
+  if (safeModules.includes('pii-redactor')) {
+    cliCommands.push(
+      'npx --yes tsx .hexaflow-cli/cli/hexaflow.ts redact --verify-clean logs/'
+    );
+  }
+  if (safeModules.includes('pr-evidence')) {
+    cliCommands.push(
+      'npx --yes tsx .hexaflow-cli/cli/hexaflow.ts evidence --input=.hexaflow/pr-evidence.json'
+    );
+  }
+  const cliCommand = cliCommands.join(' && ');
 
   const steps: string[] = [];
+  if (safeModules.length > 0) {
+    steps.push(
+      '      - uses: actions/checkout@v4',
+      '        with:',
+      '          repository: vinimartins/hexatriage',
+      '          path: .hexaflow-cli',
+      '      - uses: actions/setup-node@v4',
+      '        with:',
+      "          node-version: '22'"
+    );
+  }
   if (safeModules.includes('boundary-guard')) {
     steps.push(
       '      - name: HexaFlow Boundary Guard',
-      '        run: npx tsx cli/hexaflow.ts check --only=boundary-guard src/'
+      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts check --only=boundary-guard src/'
     );
   }
   if (safeModules.includes('dry-audit')) {
     steps.push(
       '      - name: HexaFlow DRY Audit',
-      '        run: npx tsx cli/hexaflow.ts check --only=dry-audit src/'
+      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts check --only=dry-audit src/'
     );
   }
   if (safeModules.includes('pii-redactor')) {
     steps.push(
       '      - name: HexaFlow PII Redactor Gate',
-      '        run: npx tsx cli/hexaflow.ts redact --verify-clean logs/'
+      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts redact --verify-clean logs/'
     );
   }
   if (safeModules.includes('pr-evidence')) {
     steps.push(
-      '      - name: HexaFlow PR Evidence Policy (auto_merge=false)',
-      '        run: npx tsx cli/hexaflow.ts evidence --verify-policy'
+      '      - name: HexaFlow PR Evidence Report (input is user-provided, not independently verified)',
+      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts evidence --input=.hexaflow/pr-evidence.json'
     );
   }
 
@@ -127,10 +150,6 @@ export function buildModularQuickstart(selectedModules: OssModuleId[]): {
     '    runs-on: ubuntu-latest',
     '    steps:',
     '      - uses: actions/checkout@v4',
-    '      - uses: actions/setup-node@v4',
-    '        with:',
-    "          node-version: '22'",
-    '      - run: npm ci',
     ...steps,
   ].join('\n');
 
@@ -150,7 +169,7 @@ export function buildModularQuickstart(selectedModules: OssModuleId[]): {
       },
       piiRedactor: {
         enabled: safeModules.includes('pii-redactor'),
-        categories: ['CPF', 'CNPJ', 'EMAIL', 'JWT_BEARER', 'API_KEY', 'DB_URI'],
+        categories: ['CPF', 'CNPJ', 'EMAIL', 'JWT_BEARER', 'API_KEY', 'DB_URI', 'AUTH_HEADER'],
       },
       prEvidence: {
         enabled: safeModules.includes('pr-evidence'),

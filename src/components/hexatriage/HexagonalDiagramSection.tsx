@@ -25,19 +25,17 @@ export function HexagonalDiagramSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-3xl">
           <p className="font-mono text-xs font-medium text-cyan-700 dark:text-[#06B6D4]">
-            <GlossaryText text="02. Arquitetura Hexagonal (Ports & Adapters)" />
+            <GlossaryText text="02. Arquitetura-alvo · diagrama ilustrativo" />
           </p>
           <h2
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Núcleo isolado de integrações externas por contratos explícitos.
+            Como uma arquitetura futura poderia separar responsabilidades.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            Clique em qualquer <TechTerm termKey="ports_adapters">Port</TechTerm> de entrada, módulo do{' '}
-            <TechTerm termKey="core_domain">Hexatriage Core</TechTerm> ou{' '}
-            <TechTerm termKey="outbound_ports">Port de saída</TechTerm> para inspecionar o fluxo de dados e os limites
-            de responsabilidade.
+            Este mapa é estático: os conectores e componentes exibidos não estão implementados nem conectados. Clique
+            para explorar as responsabilidades propostas para <TechTerm termKey="ports_adapters">Ports &amp; Adapters</TechTerm>.
           </p>
         </div>
 
@@ -125,7 +123,7 @@ export function HexagonalDiagramSection() {
                   </span>
                 </div>
                 <span className="font-mono text-[10.5px] text-emerald-700 dark:text-[#10B981] whitespace-nowrap shrink-0">
-                  Zero Infra Imports
+                  Diagrama · não executado
                 </span>
               </div>
 
@@ -242,7 +240,7 @@ export function HexagonalDiagramSection() {
             </div>
             <div className="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-700 dark:text-[#10B981] shrink-0">
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{activeNode.connectedTo.length} conexões mapeadas</span>
+              <span>{activeNode.connectedTo.length} conexões ilustradas</span>
             </div>
           </div>
         </div>
@@ -251,10 +249,10 @@ export function HexagonalDiagramSection() {
         <div className="mt-10" data-testid="hexagonal-contexts">
           <div className="max-w-3xl">
             <p className="font-mono text-xs font-medium text-violet-700 dark:text-[#A78BFA]">
-              <GlossaryText text="Aplicação Prática · Sustentação & Greenfield" />
+              <GlossaryText text="Material educativo · exemplos de arquitetura" />
             </p>
             <h3 className="mt-1.5 text-xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-2xl">
-              Como a <TechTerm termKey="hexagonal">Arquitetura Hexagonal</TechTerm> protege sistemas em sustentação e acelera projetos novos.
+              Conceitos de <TechTerm termKey="hexagonal">Arquitetura Hexagonal</TechTerm> para sistemas existentes e projetos novos.
             </h3>
           </div>
 

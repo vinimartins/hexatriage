@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Minus } from 'lucide-react';
 import { HEXATRIAGE_TIERS, PricingTierId } from '../../utils/hexatriageLogic';
 import { GlossaryText } from '../TechTerm';
 
@@ -25,10 +25,13 @@ export function HexatriagePricingSection({
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            <GlossaryText text="Comece self-hosted grátis para sempre ou escale na Cloud sem manter infra." />
+            <GlossaryText text="O código local é gratuito; serviços hospedados ainda não estão disponíveis." />
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            <GlossaryText text="Mesmo motor open-source no núcleo: escolha entre rodar na sua máquina via Docker, operar multi-repo na Pro Cloud ou contratar governança Enterprise." />
+            <GlossaryText text="Hoje, apenas os verificadores locais podem ser executados. Pro Cloud e Enterprise são planos futuros, sem provisionamento ou preço definido." />
+          </p>
+          <p className="mt-3 text-sm font-medium text-amber-700 dark:text-amber-300">
+            Somente Community está disponível. Nenhum formulário de contratação ou serviço Cloud está ativo.
           </p>
         </div>
 
@@ -81,10 +84,17 @@ export function HexatriagePricingSection({
                   <ul className="mt-6 space-y-2.5 border-t border-slate-200 dark:border-slate-800 pt-5 text-sm text-slate-700 dark:text-slate-200">
                     {tier.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
-                        <Check
-                          className="mt-0.5 h-4 w-4 text-emerald-600 dark:text-[#10B981] shrink-0"
-                          aria-hidden="true"
-                        />
+                        {tier.id === 'community' ? (
+                          <Check
+                            className="mt-0.5 h-4 w-4 text-emerald-600 dark:text-[#10B981] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Minus
+                            className="mt-0.5 h-4 w-4 text-slate-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
                         <span className="leading-snug">
                           <GlossaryText text={feature} />
                         </span>
@@ -97,13 +107,17 @@ export function HexatriagePricingSection({
                   <button
                     type="button"
                     data-testid={`pricing-cta-${tier.id}`}
+                    disabled={tier.id !== 'community'}
+                    title={tier.id === 'community' ? undefined : 'Este plano ainda não está disponível.'}
                     onClick={() => onSelectTier(tier.id)}
-                    className={`w-full inline-flex items-center justify-center gap-2 rounded-md px-4 py-3 text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] ${
-                      isHighlighted
+                    className={`w-full inline-flex items-center justify-center gap-2 rounded-md px-4 py-3 text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] ${
+                      tier.id !== 'community'
+                        ? 'cursor-not-allowed border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                        : isHighlighted
                         ? 'bg-[#7C3AED] text-white hover:bg-[#6D28D9]'
                         : isSelected
-                        ? 'border border-cyan-600 dark:border-[#06B6D4] bg-cyan-50 dark:bg-[#06B6D4]/15 text-slate-950 dark:text-white'
-                        : 'border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 hover:border-cyan-600/60 dark:hover:border-[#06B6D4]/60 hover:text-slate-950 dark:hover:text-white'
+                        ? 'cursor-pointer border border-cyan-600 dark:border-[#06B6D4] bg-cyan-50 dark:bg-[#06B6D4]/15 text-slate-950 dark:text-white'
+                        : 'cursor-pointer border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 hover:border-cyan-600/60 dark:hover:border-[#06B6D4]/60 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     <span>{tier.ctaLabel}</span>

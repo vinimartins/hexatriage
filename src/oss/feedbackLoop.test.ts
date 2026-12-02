@@ -16,14 +16,29 @@ test('OSS_MODULES exposes the 4 independent HexaFlow modules', () => {
 
 test('buildModularQuickstart emits standalone CLI and CI workflow for single module adoption', () => {
   const singlePii = buildModularQuickstart(['pii-redactor']);
-  assert.equal(singlePii.cliCommand, 'npx tsx cli/hexaflow.ts redact logs/incidente.log');
+  assert.equal(
+    singlePii.cliCommand,
+    'npx --yes tsx .hexaflow-cli/cli/hexaflow.ts redact --verify-clean logs/'
+  );
   assert.ok(singlePii.ciWorkflowYaml.includes('HexaFlow PII Redactor Gate'));
+  assert.ok(singlePii.ciWorkflowYaml.includes('repository: vinimartins/hexatriage'));
   assert.equal(singlePii.ciWorkflowYaml.includes('HexaFlow Boundary Guard'), false);
 
   const parsedRules = JSON.parse(singlePii.rulesJson);
   assert.equal(parsedRules.autoMerge, false);
   assert.equal(parsedRules.piiRedactor.enabled, true);
   assert.equal(parsedRules.boundaryGuard.enabled, false);
+
+  const allModules = buildModularQuickstart([
+    'boundary-guard',
+    'dry-audit',
+    'pii-redactor',
+    'pr-evidence',
+  ]);
+  assert.ok(allModules.cliCommand.includes('check --only=boundary-guard,dry-audit'));
+  assert.ok(allModules.cliCommand.includes('redact --verify-clean logs/'));
+  assert.ok(allModules.cliCommand.includes('evidence --input=.hexaflow/pr-evidence.json'));
+  assert.ok(allModules.ciWorkflowYaml.includes('not independently verified'));
 });
 
 test('FEEDBACK_LOOP_BUNDLES converts human review outcomes into versioned Git artifacts', () => {

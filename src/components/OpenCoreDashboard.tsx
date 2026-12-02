@@ -270,7 +270,7 @@ export function OpenCoreDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5 font-mono text-[11px]">
                 <span className="inline-flex items-center gap-2 text-slate-200 font-semibold">
                   <Terminal className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
-                  <span>Stream do Orquestrador · hexaflow-ops/core-open-source</span>
+                  <span>Stream de demonstração · vinimartins/hexatriage</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-emerald-400">
                   <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

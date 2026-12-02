@@ -16,15 +16,15 @@ export function buildPrEvidenceReport(
   input: PrEvidenceInput
 ): PrEvidenceReport {
   const errors: PrEvidenceValidationError[] = [];
-  const cleanedFiles = input.changedFiles
+  const cleanedFiles = Array.from(new Set(input.changedFiles
     .map((f) => f.trim())
-    .filter(Boolean);
+    .filter(Boolean)));
 
-  if (input.autoMerge) {
+  if (input.autoMerge !== false) {
     errors.push({
       field: 'autoMerge',
       ruleId: 'policy/zero-auto-merge',
-      message: 'Violação crítica: autoMerge deve permanecer false (Human-in-the-Loop obrigatório).',
+      message: 'Violação crítica: autoMerge precisa ser explicitamente false (Human-in-the-Loop obrigatório).',
     });
   }
 
@@ -83,6 +83,8 @@ export function buildPrEvidenceReport(
     `- \`auto_merge\`: \`${input.autoMerge ? 'true (BLOQUEADO)' : 'false'}\``,
     `- **Revisores obrigatórios:** ${reviewers.join(', ')}`,
     '- [ ] Aprovação humana explícita antes do merge em `main`',
+    '',
+    '> Os dados acima foram fornecidos ao gerador; este comando não executa testes nem verifica guardrails.',
   ].join('\n');
 
   const valid = errors.length === 0;

@@ -21,7 +21,7 @@
     ]
   },
   "piiRedactor": {
-    "categories": ["CPF", "CNPJ", "EMAIL", "JWT_BEARER", "API_KEY", "DB_URI"]
+    "categories": ["CPF", "CNPJ", "EMAIL", "JWT_BEARER", "API_KEY", "DB_URI", "AUTH_HEADER"]
   },
   "prEvidence": {
     "requireRca": true,

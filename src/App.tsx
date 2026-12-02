@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { useThemePreference } from './hooks/useThemePreference';
-import { PricingTierId } from './utils/hexatriageLogic';
 import { GlossaryProvider } from './components/TechTerm';
 import { InteractiveBackgroundLayer } from './components/InteractiveBackgroundLayer';
 import { HexagonalDiagramSection } from './components/hexatriage/HexagonalDiagramSection';
@@ -15,12 +13,7 @@ import { SecurityOpenCoreSection } from './components/hexatriage/SecurityOpenCor
 
 export default function App() {
   const { preference, resolvedTheme, toggleTheme } = useThemePreference();
-  const [selectedTierId, setSelectedTierId] = useState<PricingTierId>('pro');
-  const [selectionEpoch, setSelectionEpoch] = useState(0);
-
-  const navigateToOnboarding = (tierId: PricingTierId = 'pro') => {
-    setSelectedTierId(tierId);
-    setSelectionEpoch((prev) => prev + 1);
+  const navigateToQuickstart = () => {
     const target = document.getElementById('onboarding');
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -32,26 +25,22 @@ export default function App() {
       <div className="relative min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 flex flex-col transition-colors duration-200">
         <InteractiveBackgroundLayer resolvedTheme={resolvedTheme} />
         <HexatriageNavbar
-          onStartFree={() => navigateToOnboarding('pro')}
+          onShowQuickstart={navigateToQuickstart}
           resolvedTheme={resolvedTheme}
           preference={preference}
           onToggleTheme={toggleTheme}
         />
 
         <main className="relative z-10 flex-1">
-          <HexatriageHero onStartCloud={() => navigateToOnboarding('pro')} />
+          <HexatriageHero onShowQuickstart={navigateToQuickstart} />
           <HowItWorksSection />
           <HexagonalDiagramSection />
           <SecurityOpenCoreSection />
           <HexatriagePricingSection
-            selectedTierId={selectedTierId}
-            onSelectTier={(tierId) => navigateToOnboarding(tierId)}
+            selectedTierId="community"
+            onSelectTier={navigateToQuickstart}
           />
-          <HexatriageOnboardingSection
-            selectedTierId={selectedTierId}
-            onChangeTier={setSelectedTierId}
-            selectionEpoch={selectionEpoch}
-          />
+          <HexatriageOnboardingSection />
           <HexatriageFaqSection />
         </main>
 

@@ -24,7 +24,7 @@ export function HexatriageFaqSection() {
               Dúvidas técnicas antes de plugar no repositório.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              <GlossaryText text="Detalhes práticos sobre qualidade de código, linguagens AST suportadas e diferenças entre Self-Hosted e Pro Cloud." />
+              <GlossaryText text="Detalhes sobre os verificadores CLI disponíveis, suas limitações e os planos que ainda não estão ativos." />
             </p>
           </div>
 

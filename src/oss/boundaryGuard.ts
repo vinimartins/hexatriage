@@ -11,6 +11,42 @@ export interface BoundaryPreset {
   code: string;
 }
 
+export interface BoundaryGuardConfig {
+  coreDomainPaths: string[];
+  portsPaths: string[];
+  forbiddenInCore: string[];
+}
+
+export const DEFAULT_BOUNDARY_GUARD_CONFIG: BoundaryGuardConfig = {
+  coreDomainPaths: ['src/core/domain', 'src/domain'],
+  portsPaths: ['src/core/ports', 'src/ports'],
+  forbiddenInCore: [
+    '@prisma/client',
+    'prisma',
+    'drizzle-orm',
+    'typeorm',
+    'sequelize',
+    'mongoose',
+    'axios',
+    'got',
+    'node-fetch',
+    'undici',
+    '@supabase/supabase-js',
+    'stripe',
+    'twilio',
+    'openai',
+    '@aws-sdk',
+    'express',
+    'fastify',
+    '@nestjs',
+    'pg',
+    'mysql2',
+    'ioredis',
+    'redis',
+    'fetch',
+  ],
+};
+
 const INFRA_PACKAGES = [
   { match: /^@prisma\/client|^prisma$/i, category: 'ORM (Prisma)' },
   { match: /^drizzle-orm/i, category: 'ORM (Drizzle)' },
@@ -27,11 +63,19 @@ const CORE_DOMAIN_PATH_RE = /(^|\/)(core\/domain|domain)(\/|$)/i;
 const PORTS_PATH_RE = /(^|\/)(core\/ports|ports)(\/|$)/i;
 
 export function detectHexagonalLayer(
-  filePath: string
+  filePath: string,
+  config: BoundaryGuardConfig = DEFAULT_BOUNDARY_GUARD_CONFIG
 ): BoundaryAnalysisResult['layer'] {
   const normalized = filePath.replace(/\\/g, '/').trim();
-  if (CORE_DOMAIN_PATH_RE.test(normalized)) return 'core-domain';
-  if (PORTS_PATH_RE.test(normalized)) return 'ports';
+  const matchesConfiguredPath = (paths: string[]) =>
+    paths.some((configuredPath) => {
+      const prefix = configuredPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      return normalized === prefix || normalized.startsWith(`${prefix}/`);
+    });
+  if (matchesConfiguredPath(config.coreDomainPaths) || CORE_DOMAIN_PATH_RE.test(normalized)) {
+    return 'core-domain';
+  }
+  if (matchesConfiguredPath(config.portsPaths) || PORTS_PATH_RE.test(normalized)) return 'ports';
   if (ADAPTER_OR_INFRA_PATH_RE.test(normalized)) return 'adapters';
   if (/(^|\/)(application|use-cases|usecases)(\/|$)/i.test(normalized)) {
     return 'application';
@@ -93,9 +137,10 @@ export function analyzeHexagonalBoundaries(
   filePath: string,
   code: string,
   exceptions: ArchitectureException[] = [],
-  referenceDateIso = '2026-11-26'
+  referenceDateIso = new Date().toISOString(),
+  config: BoundaryGuardConfig = DEFAULT_BOUNDARY_GUARD_CONFIG
 ): BoundaryAnalysisResult {
-  const layer = detectHexagonalLayer(filePath);
+  const layer = detectHexagonalLayer(filePath, config);
   const imports = extractImportSpecifiers(code);
   const violations: BoundaryViolation[] = [];
   const waivedViolations: BoundaryViolation[] = [];
@@ -107,13 +152,16 @@ export function analyzeHexagonalBoundaries(
       const infraPkg = INFRA_PACKAGES.find((pkg) =>
         pkg.match.test(imp.specifier)
       );
-      if (infraPkg) {
+      const configuredPackage = config.forbiddenInCore.find(
+        (name) => name !== 'fetch' && (imp.specifier === name || imp.specifier.startsWith(`${name}/`))
+      );
+      if (infraPkg || configuredPackage) {
         candidateViolation = {
           line: imp.line,
           importSpecifier: imp.specifier,
           ruleId: 'hexagonal/no-infra-in-core',
           severity: 'error',
-          message: `${layer} não pode importar ${infraPkg.category} ("${imp.specifier}").`,
+          message: `${layer} não pode importar ${infraPkg?.category ?? 'pacote proibido pela configuração'} ("${imp.specifier}").`,
           suggestion:
             'Extraia uma interface de contrato em core/ports/ e injete a implementação pelo Adapter.',
         };
@@ -166,7 +214,7 @@ export function analyzeHexagonalBoundaries(
   }
 
   // Detect direct fetch(...) call inside core-domain
-  if (layer === 'core-domain') {
+  if (layer === 'core-domain' && config.forbiddenInCore.includes('fetch')) {
     const lines = code.split(/\r?\n/);
     lines.forEach((lineText, idx) => {
       const trimmed = lineText.trim();

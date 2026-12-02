@@ -13,17 +13,18 @@ export function SecurityOpenCoreSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-3xl">
           <p className="font-mono text-xs font-medium text-cyan-700 dark:text-[#06B6D4]">
-            <GlossaryText text="03. Open-Core & Segurança por Design" />
+            <GlossaryText text="03. Open-source · escopo e limites" />
           </p>
           <h2
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Seu código-fonte e logs nunca viram caixa-preta de terceiros.
+            Saiba o que o CLI faz — e o que ainda não protege.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            Arquitetura pensada para times que exigem auditoria de código aberto, soberania sobre modelos de IA e
-            aprovação humana obrigatória antes de qualquer merge em produção.
+            Os comandos CLI são locais; o receiver experimental grava alertas Sentry normalizados em disco. As
+            heurísticas não substituem revisão de segurança, e análise de repositório ou integração de Pull Request
+            ainda não estão disponíveis.
           </p>
         </div>
 

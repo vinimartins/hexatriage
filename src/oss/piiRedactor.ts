@@ -25,7 +25,7 @@ const REDACTOR_PATTERNS: RedactorPattern[] = [
   {
     category: 'API_KEY',
     replacement: '[REDACTED:API_KEY]',
-    regex: /\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk_(?:live|test)_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{20,})\b/g,
+    regex: /\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{20,})\b/g,
   },
   {
     category: 'CPF',
@@ -49,15 +49,20 @@ function maskPreview(raw: string): string {
   return `${raw.slice(0, 3)}…${raw.slice(-2)}`;
 }
 
-export function redactSensitiveData(input: string): PiiRedactionResult {
+export function redactSensitiveData(
+  input: string,
+  enabledCategories: readonly PiiCategory[] = REDACTOR_PATTERNS.map((pattern) => pattern.category)
+): PiiRedactionResult {
   const lines = input.split(/\r?\n/);
   const matches: PiiMatch[] = [];
   const categoriesCount: Partial<Record<PiiCategory, number>> = {};
+  const enabled = new Set(enabledCategories);
 
   const redactedLines = lines.map((line, lineIdx) => {
     let current = line;
 
     for (const pattern of REDACTOR_PATTERNS) {
+      if (!enabled.has(pattern.category)) continue;
       pattern.regex.lastIndex = 0;
       current = current.replace(pattern.regex, (found) => {
         categoriesCount[pattern.category] =
@@ -80,6 +85,7 @@ export function redactSensitiveData(input: string): PiiRedactionResult {
     totalMatches: matches.length,
     categoriesCount,
     matches,
-    safeForLlmAndLogs: true,
+    allDetectedMatchesRedacted: true,
+    coverage: 'heuristic',
   };
 }

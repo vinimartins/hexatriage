@@ -55,7 +55,34 @@ const CANONICAL_SYMBOLS = [
   'assertTenantScope',
 ];
 
-export function auditDryCompliance(code: string): DryAuditResult {
+const SYMBOL_TO_CANONICAL_PORT: Record<string, string> = {
+  IdempotencyPort: 'IdempotencyPort',
+  WebhookSignatureVerifier: 'WebhookSignatureVerifier',
+  RetryPolicy: 'RetryPolicy',
+  withExponentialBackoff: 'RetryPolicy',
+  verifyHmacSignature: 'WebhookSignatureVerifier',
+  TenantScopeGuard: 'TenantScopeGuard',
+  assertTenantScope: 'TenantScopeGuard',
+};
+
+export const DEFAULT_CANONICAL_PORTS = [
+  'IdempotencyPort',
+  'WebhookSignatureVerifier',
+  'RetryPolicy',
+  'TenantScopeGuard',
+];
+
+export function auditDryCompliance(
+  code: string,
+  configuredCanonicalPorts: string[] = DEFAULT_CANONICAL_PORTS
+): DryAuditResult {
+  const configuredPorts = new Set(configuredCanonicalPorts);
+  const activeRules = CANONICAL_RULES.filter((rule) =>
+    configuredPorts.has(rule.canonicalTarget)
+  );
+  const activeSymbols = CANONICAL_SYMBOLS.filter((symbol) =>
+    configuredPorts.has(SYMBOL_TO_CANONICAL_PORT[symbol])
+  );
   const lines = code.split(/\r?\n/);
   const findings: DryFinding[] = [];
   const detectedCanonical = new Set<string>();
@@ -64,13 +91,13 @@ export function auditDryCompliance(code: string): DryAuditResult {
     const trimmed = line.trim();
     if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
 
-    for (const symbol of CANONICAL_SYMBOLS) {
+    for (const symbol of activeSymbols) {
       if (line.includes(symbol)) {
         detectedCanonical.add(symbol);
       }
     }
 
-    for (const rule of CANONICAL_RULES) {
+    for (const rule of activeRules) {
       if (rule.regex.test(line)) {
         findings.push({
           line: index + 1,

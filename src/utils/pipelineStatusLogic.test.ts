@@ -11,7 +11,7 @@ import {
 test('returns requested pipeline channel and falls back safely', () => {
   const sandbox = getPipelineChannel('sandbox-n3');
   assert.equal(sandbox.branch, 'sandbox/ops-422-verify');
-  assert.equal(sandbox.repoHref, '#open-core');
+  assert.equal(sandbox.repoHref, 'https://github.com/vinimartins/hexatriage');
   assert.equal(sandbox.repoSlug, CORE_OPEN_SOURCE_REPO.slug);
 
   const fallback = getPipelineChannel('unknown' as never);

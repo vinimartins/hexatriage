@@ -4,7 +4,7 @@ import { ResolvedTheme, ThemePreference } from '../../utils/themeLogic';
 import { HexatriageLogo } from './HexatriageLogo';
 
 interface HexatriageNavbarProps {
-  onStartFree: () => void;
+  onShowQuickstart: () => void;
   resolvedTheme: ResolvedTheme;
   preference: ThemePreference;
   onToggleTheme: () => void;
@@ -18,7 +18,7 @@ const NAV_LINKS = [
 ];
 
 export function HexatriageNavbar({
-  onStartFree,
+  onShowQuickstart,
   resolvedTheme,
   preference,
   onToggleTheme,
@@ -76,7 +76,7 @@ export function HexatriageNavbar({
           </button>
 
           <a
-            href="https://github.com/hexatriage/engine"
+            href="https://github.com/vinimartins/hexatriage"
             target="_blank"
             rel="noopener noreferrer"
             data-testid="navbar-github-link"
@@ -92,11 +92,11 @@ export function HexatriageNavbar({
             data-testid="navbar-cta"
             onClick={() => {
               setMobileOpen(false);
-              onStartFree();
+              onShowQuickstart();
             }}
             className="hidden sm:inline-flex items-center justify-center rounded-md bg-[#7C3AED] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6D28D9] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-[#06B6D4]"
           >
-            Começar Grátis
+            Ver quickstart local
           </button>
 
           <button
@@ -126,7 +126,7 @@ export function HexatriageNavbar({
               </a>
             ))}
             <a
-              href="https://github.com/hexatriage/engine"
+              href="https://github.com/vinimartins/hexatriage"
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
@@ -139,11 +139,11 @@ export function HexatriageNavbar({
               type="button"
               onClick={() => {
                 setMobileOpen(false);
-                onStartFree();
+                onShowQuickstart();
               }}
               className="mt-2 min-h-[44px] w-full rounded-md bg-[#7C3AED] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#6D28D9] cursor-pointer"
             >
-              Começar Grátis
+              Ver quickstart local
             </button>
           </nav>
         </div>
