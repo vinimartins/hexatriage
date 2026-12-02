@@ -13,11 +13,13 @@ export function Footer() {
           </div>
 
           <nav aria-label="Links do rodapé" className="flex flex-wrap items-center gap-5 text-xs text-slate-400">
+            <a href="#oss-workbench" className="hover:text-slate-200 transition-colors">Módulos OSS</a>
             <a href="#gargalo" className="hover:text-slate-200 transition-colors">Por que B2B</a>
             <a href="#esteira" className="hover:text-slate-200 transition-colors">Esteira ITIL</a>
             <a href="#diferenciais" className="hover:text-slate-200 transition-colors">Governança</a>
             <a href="#case-piloto" className="hover:text-slate-200 transition-colors">Case piloto</a>
             <a href="#planos" className="hover:text-slate-200 transition-colors">Implantação</a>
+            <a href="#open-core" className="hover:text-slate-200 transition-colors">Open-Core</a>
             <a href="#faq" className="hover:text-slate-200 transition-colors">FAQ Técnico</a>
           </nav>
         </div>

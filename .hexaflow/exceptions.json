@@ -1,0 +1,11 @@
+[
+  {
+    "id": "EXC-2026-01",
+    "ruleId": "hexagonal/no-infra-in-core",
+    "filePattern": "src/core/domain/LegacyBillingShim.ts",
+    "approvedBy": "@tech-lead-core",
+    "ticketRef": "OPS-389",
+    "expiresAt": "2026-12-31",
+    "justification": "Migração gradual do módulo de cobrança legado para BillingPort."
+  }
+]

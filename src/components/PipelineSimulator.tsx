@@ -331,7 +331,7 @@ export function PipelineSimulator() {
         </div>
 
         <p className="mt-1.5 border-t border-slate-800/80 pt-1.5 font-mono text-[10px] text-slate-500">
-          Simulação ilustrativa baseada no fluxo piloto N1 → N2 → N3 e suítes em sandbox.
+          Cenário demonstrativo de referência (N1 → N2 → N3). Analisadores reais rodam em Módulos OSS abaixo.
         </p>
       </div>
     </div>

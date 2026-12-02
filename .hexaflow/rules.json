@@ -1,0 +1,31 @@
+{
+  "schema": "hexaflow/rules/v1",
+  "autoMerge": false,
+  "enabledModules": [
+    "boundary-guard",
+    "dry-audit",
+    "pii-redactor",
+    "pr-evidence"
+  ],
+  "boundaryGuard": {
+    "coreDomainPaths": ["src/core/domain", "src/domain"],
+    "portsPaths": ["src/core/ports", "src/ports"],
+    "forbiddenInCore": ["@prisma/client", "drizzle-orm", "axios", "fetch"]
+  },
+  "dryAudit": {
+    "canonicalPorts": [
+      "IdempotencyPort",
+      "WebhookSignatureVerifier",
+      "RetryPolicy",
+      "TenantScopeGuard"
+    ]
+  },
+  "piiRedactor": {
+    "categories": ["CPF", "CNPJ", "EMAIL", "JWT_BEARER", "API_KEY", "DB_URI"]
+  },
+  "prEvidence": {
+    "requireRca": true,
+    "requireHumanReview": true,
+    "autoMerge": false
+  }
+}

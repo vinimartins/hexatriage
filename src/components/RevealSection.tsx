@@ -15,15 +15,15 @@ export function RevealSection({
   children,
   className,
   delay = 0,
-  yOffset = 20,
+  yOffset = 10,
   immediate = false,
 }: RevealSectionProps) {
   if (immediate) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: yOffset }}
+        initial={{ opacity: 0.92, y: Math.min(yOffset, 8) }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.42, delay, ease: EASE_OUT_EXPO }}
+        transition={{ duration: 0.2, delay: Math.min(delay, 0.08), ease: EASE_OUT_EXPO }}
         className={className}
       >
         {children}
@@ -31,15 +31,10 @@ export function RevealSection({
     );
   }
 
+  // Zero-latency content availability: never trap sections at opacity: 0 on anchor jumps or fast scroll
   return (
-    <motion.div
-      initial={{ opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.45, delay, ease: EASE_OUT_EXPO }}
-      className={className}
-    >
+    <div className={className}>
       {children}
-    </motion.div>
+    </div>
   );
 }

@@ -425,49 +425,49 @@ export const COMPARISON_ROWS = [
 export const PLAN_OPTIONS: PlanOption[] = [
   {
     id: 'poc',
-    name: 'PoC de Velocidade',
-    audience: 'Validação executiva de ROI no seu código real',
-    cadence: '2 Semanas',
+    name: 'Descoberta · Open-Source',
+    audience: 'Dev Sênior · Self-Hosted em 1 projeto',
+    cadence: 'Grátis · Apache-2.0',
     summary:
-      'Implantação focada em um repositório crítico para atacar incidentes N1/N2 reais, comprovar aderência hexagonal e medir ganho de capacidade sênior.',
+      'Instale o motor via Docker ou CLI em um projeto específico para testar triagem automática, diagnóstico via AST e geração de PRs usando sua própria chave de API (BYOK) ou Ollama.',
     deliverables: [
-      'Conexão a 1 repositório e fila corporativa de tickets',
-      'Mapeamento inicial de Ports & Adapters e Blast Radius',
-      'Processamento de incidentes reais N1 → N2 → N3 até PR',
-      'Relatório executivo de redução de tempo de triagem e RCA',
+      'Execução 100% na sua infra via Docker ou CLI (npx)',
+      'Modelos locais (Ollama) ou BYOK sem lock-in',
+      '4 módulos auditáveis: boundary-guard, dry-audit, pii-redactor, pr-evidence',
+      'Regras versionadas em AGENTS.md e .hexaflow/rules.json',
     ],
-    ctaLabel: 'Solicitar PoC de 2 Semanas',
+    ctaLabel: 'Testar Self-Hosted (Grátis)',
   },
   {
     id: 'core',
-    name: 'Esteira HexaFlow Core',
-    audience: 'Para empresas escalando sustentação e evolução',
-    cadence: '3 a 4 Semanas',
+    name: 'Expansão · Pro Cloud',
+    audience: 'Tech Lead · Múltiplos repositórios sem infra',
+    cadence: '$49 a $199/mês',
     summary:
-      'Implantação completa da célula autônoma B2B com esteira ITIL ponta a ponta, guardrails DRY/Clean Code customizados e memória arquitetural proprietária.',
+      'Para quem já validou o motor, mas não quer manter filas, workers ou configurar sandboxes de teste. Conecte múltiplos repositórios e rode testes automatizados antes da abertura do PR.',
     deliverables: [
-      'Esteira ITIL completa (N1 → N2 → N3 → PR → Feedback Loop)',
-      'Guardrails customizados para Hexagonal, DRY e testes E2E',
-      'Integração corporativa com Jira/Linear, GitHub/GitLab e logs',
-      'Memória arquitetural dedicada às convenções do time',
+      'Conectores gerenciados (Sentry, Datadog, CloudWatch, Zoho/Zendesk)',
+      'Sandboxes efêmeros e workers N1 → N2 → N3 gerenciados',
+      'Testes unitários e E2E automatizados antes de abrir o PR',
+      'Multi-repositório com explicação técnica e plano de rollback',
     ],
-    ctaLabel: 'Implantar HexaFlow Core',
+    ctaLabel: 'Começar na Cloud (Grátis)',
     highlighted: true,
   },
   {
     id: 'governance',
-    name: 'Governança & Escala',
-    audience: 'Para múltiplos squads e requisitos enterprise',
-    cadence: 'Recorrência Mensal',
+    name: 'Escala · Enterprise',
+    audience: 'CTO · Padrão de resiliência corporativa',
+    cadence: 'Contratos Anuais',
     summary:
-      'Operação contínua multi-repositório com governança estendida, runners isolados, auditoria de dívida técnica e evolução assistida da arquitetura.',
+      'Adote o HexaFlow como padrão de resiliência da empresa inteira com VPC Peering, Zero-Data Retention, controle granular de aprovação e Memória Histórica de Incidentes.',
     deliverables: [
-      'Cobertura multi-repositório com isolamento por domínio',
-      'Sandboxes dedicados na infraestrutura corporativa',
-      'Auditorias recorrentes de conformidade DRY e Clean Code',
-      'SLA prioritário e acompanhamento direto de arquitetos',
+      'VPC Peering e isolamento dedicado de rede corporativa',
+      'Zero-Data Retention com sanitização estrita de PII na entrada',
+      'Controle de permissões (quem pode aprovar PRs gerados por máquina)',
+      'Memória Histórica de Incidentes compartilhada entre squads',
     ],
-    ctaLabel: 'Estruturar Escala Mensal',
+    ctaLabel: 'Falar com Arquitetura Enterprise',
   },
 ];
 
@@ -741,7 +741,28 @@ export type GlossaryTermKey =
   | 'outbound_ports'
   | 'early_return'
   | 'supabase'
-  | 'workers';
+  | 'workers'
+  | 'open_core'
+  | 'self_hosted'
+  | 'pull_request'
+  | 'webhook'
+  | 'byok'
+  | 'ollama'
+  | 'auto_merge'
+  | 'zero_data_retention'
+  | 'stack_trace'
+  | 'hmac'
+  | 'backoff'
+  | 'vendor_lock_in'
+  | 'vpc_peering'
+  | 'sso_rbac'
+  | 'monorepo'
+  | 'docker'
+  | 'apache_2'
+  | 'observabilidade'
+  | 'rollback'
+  | 'deterministic'
+  | 'dto';
 
 export interface GlossaryEntry {
   key: GlossaryTermKey;
@@ -758,7 +779,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Gestão Operacional',
     summary:
       'Framework corporativo que organiza chamados em níveis progressivos: N1 (triagem e SLA), N2 (investigação de causa raiz) e N3 (engenharia de correção e testes).',
-    impact: 'Garante rastreabilidade ponta a ponta entre o ticket aberto e o Pull Request entregue.',
+    impact: 'Garante rastreabilidade ponta a ponta entre o incidente aberto e o Pull Request entregue.',
   },
   hexagonal: {
     key: 'hexagonal',
@@ -773,8 +794,8 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     term: 'Ports & Adapters',
     category: 'Arquitetura Hexagonal',
     summary:
-      'Ports são interfaces abstratas de entrada/saída; Adapters são as implementações concretas que conectam o domínio a serviços externos como Supabase, WhatsApp ou HTTP.',
-    impact: 'Bloqueia importações diretas de SDKs externos dentro do domínio durante a fase N3.',
+      'Ports são interfaces abstratas de entrada/saída; Adapters são as implementações concretas que conectam o domínio a serviços externos como bancos, webhooks ou Git.',
+    impact: 'Bloqueia importações diretas de SDKs ou infraestrutura dentro do núcleo de negócio.',
   },
   dry: {
     key: 'dry',
@@ -782,55 +803,55 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Qualidade & Dívida Técnica',
     summary:
       'Princípio que exige que cada regra ou política exista em uma única fonte canônica de verdade, evitando trechos duplicados espalhados pelo repositório.',
-    impact: 'Auditoria automática na etapa N2 reaproveita Policies existentes antes de gerar código.',
+    impact: 'Auditoria automática reaproveita políticas e contratos existentes antes de gerar um patch.',
   },
   clean_code: {
     key: 'clean_code',
     term: 'Clean Code',
     category: 'Engenharia de Código',
     summary:
-      'Conjunto de práticas para escrever código claro, modular e previsível — com funções coesas, nomes explícitos e baixa complexidade ciclomática.',
+      'Conjunto de práticas para escrever código claro, modular e previsível — com funções coesas, nomes explícitos e baixa complexidade.',
     impact: 'Reduz o tempo de code review humano e facilita manutenção futura pelo time interno.',
   },
   rca: {
     key: 'rca',
     term: 'RCA (Root Cause Analysis)',
-    category: 'Diagnóstico N2',
+    category: 'Diagnóstico Técnico',
     summary:
       'Análise técnica que comprova a origem exata de um bug ou incidente antes de propor qualquer alteração de código.',
-    impact: 'Todo PR do HexaFlow nasce acompanhado do laudo de RCA reproduzido em sandbox.',
+    impact: 'Todo PR gerado nasce acompanhado do laudo de causa raiz reproduzido em sandbox.',
   },
   blast_radius: {
     key: 'blast_radius',
-    term: 'Blast Radius',
+    term: 'Blast Radius (Raio de Impacto)',
     category: 'Segurança de Mudança',
     summary:
       'Escopo máximo de arquivos, módulos ou serviços que uma alteração pode afetar caso algo dê errado.',
-    impact: 'Contido na etapa N2 para impedir que um bug simples vire uma refatoração arriscada.',
+    impact: 'Contido na etapa de diagnóstico para impedir que um bug simples vire uma refatoração arriscada.',
   },
   human_in_the_loop: {
     key: 'human_in_the_loop',
     term: 'Human-in-the-Loop',
-    category: 'Controle Corporativo',
+    category: 'Governança Corporativa',
     summary:
-      'Modelo em que a automação prepara diagnóstico, patch e testes, mas a decisão final de aprovar e aplicar em produção é sempre humana.',
-    impact: 'Zero merge automático: apenas Tech Leads ou Arquitetos aprovam o Pull Request.',
+      'Modelo em que a automação prepara diagnóstico, patch e testes, mas a decisão final de aprovar e publicar em produção é sempre humana.',
+    impact: 'Zero merge automático: apenas engenheiros ou Tech Leads aprovam o Pull Request.',
   },
   sandbox: {
     key: 'sandbox',
-    term: 'Execução Sandboxed',
+    term: 'Sandbox Isolado',
     category: 'Segurança & Isolamento',
     summary:
-      'Container efêmero e isolado da rede e do banco de produção onde a falha é reproduzida e os testes rodam com segurança.',
-    impact: 'Protege segredos corporativos e garante que nenhum comando afete clientes reais.',
+      'Ambiente efêmero isolado da rede e do banco de produção onde o erro é reproduzido e a suíte de testes valida a correção com segurança.',
+    impact: 'Protege dados reais e garante que nenhum comando experimental afete clientes.',
   },
   sla: {
     key: 'sla',
     term: 'SLA (Service Level Agreement)',
-    category: 'Operação ITIL',
+    category: 'Operação & Confiabilidade',
     summary:
-      'Acordo de nível de serviço que define prazos máximos de resposta e resolução conforme a severidade (P1, P2) do chamado.',
-    impact: 'Triagem N1 automatizada prioriza a fila em segundos dentro da janela acordada.',
+      'Acordo de nível de serviço que define prazos máximos de resposta, triagem e disponibilidade para incidentes corporativos.',
+    impact: 'Prioriza automaticamente incidentes críticos mantendo auditoria e governança.',
   },
   e2e: {
     key: 'e2e',
@@ -838,62 +859,62 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Validação Contínua',
     summary:
       'Testes que validam o fluxo completo de ponta a ponta — da entrada do evento até a persistência e integração externa.',
-    impact: 'Nenhum PR é aberto sem comprovar que a jornada crítica passa integralmente.',
+    impact: 'Nenhum Pull Request é aberto sem comprovar que o fluxo crítico passa integralmente.',
   },
   ast: {
     key: 'ast',
-    term: 'Grafo AST (Abstract Syntax Tree)',
-    category: 'Análise Estática',
+    term: 'AST (Abstract Syntax Tree)',
+    category: 'Análise Estática de Código',
     summary:
-      'Representação estrutural em árvore do código-fonte usada para mapear dependências exatas entre classes, funções e camadas.',
-    impact: 'Permite verificar fronteiras hexagonais e localizar duplicações sem achismos.',
+      'Árvore sintática abstrata que representa a estrutura exata do código-fonte (funções, tipos, imports e chamadas) sem depender de "chutes" por texto.',
+    impact: 'Permite mapear dependências reais, isolar a causa raiz e validar fronteiras hexagonais.',
   },
   pii: {
     key: 'pii',
     term: 'PII (Dados Pessoais Sensíveis)',
     category: 'Privacidade & Compliance',
     summary:
-      'Informações que identificam pessoas físicas (CPF, telefone, e-mail, tokens) presentes em logs e payloads operacionais.',
-    impact: 'Mascaradas automaticamente na triagem N1 antes de entrar na esteira de análise.',
+      'Informações que identificam pessoas ou expõem segredos (CPF, telefone, e-mail, tokens, URIs de banco) presentes em logs e payloads.',
+    impact: 'Mascaradas automaticamente na entrada antes de qualquer análise ou inferência.',
   },
   core_domain: {
     key: 'core_domain',
-    term: 'Core Domain',
+    term: 'Core Domain (Núcleo de Domínio)',
     category: 'Arquitetura Hexagonal',
     summary:
-      'Núcleo central que concentra as regras de negócio exclusivas e de maior valor estratégico da empresa.',
-    impact: 'Permanece 100% blindado contra acoplamento com bancos, frameworks ou APIs.',
+      'Núcleo central que concentra as regras de negócio exclusivas da aplicação, sem importar bibliotecas HTTP, bancos de dados ou SDKs externos.',
+    impact: 'Permanece 100% blindado contra acoplamento com infraestrutura (Zero Infra Imports).',
   },
   value_object: {
     key: 'value_object',
     term: 'Value Object',
     category: 'Domain-Driven Design',
     summary:
-      'Objeto imutável definido pelo seu valor (como janela de tempo ou assinatura HMAC) que garante invariantes de validação em um único lugar.',
+      'Objeto imutável definido pelo seu valor (como janela de tempo ou assinatura HMAC) que garante regras de validação em um único lugar.',
     impact: 'Evita validações repetidas e inconsistentes espalhadas por controllers e helpers.',
   },
   inbound_adapter: {
     key: 'inbound_adapter',
-    term: 'Inbound Adapter',
+    term: 'Inbound Ports & Adapters',
     category: 'Arquitetura Hexagonal',
     summary:
-      'Camada de entrada que recebe requisições externas (HTTP, webhooks, filas) e as converte em comandos tipados para a aplicação.',
-    impact: 'Mantém detalhes de protocolo e headers fora dos casos de uso do negócio.',
+      'Camada de entrada que recebe eventos externos (webhooks de Sentry, Datadog, CloudWatch ou filas) e os traduz em comandos tipados para o núcleo.',
+    impact: 'Mantém detalhes de protocolo HTTP e payloads brutos fora do Core Domain.',
   },
   outbound_ports: {
     key: 'outbound_ports',
-    term: 'Outbound Ports',
+    term: 'Outbound Ports & Adapters',
     category: 'Arquitetura Hexagonal',
     summary:
-      'Interfaces declaradas pela aplicação para consumir recursos externos (bancos, calendários, mensageria) sem depender da implementação concreta.',
-    impact: 'Permite testar casos de uso em sandbox com substitutos determinísticos.',
+      'Contratos de saída declarados pelo núcleo para interagir com o mundo externo (abrir Pull Request no GitHub/GitLab ou notificar o Slack).',
+    impact: 'Permite testar o motor inteiro em sandbox com substitutos determinísticos.',
   },
   early_return: {
     key: 'early_return',
     term: 'Early Return',
     category: 'Clean Code',
     summary:
-      'Padrão de fluxo que valida e retorna casos de erro ou borda no início da função, eliminando múltiplos níveis de `if` aninhados.',
+      'Padrão de fluxo que valida e retorna casos de erro no início da função, eliminando múltiplos níveis de `if` aninhados.',
     impact: 'Torna regras críticas fáceis de ler e auditar durante a revisão do Pull Request.',
   },
   supabase: {
@@ -901,34 +922,235 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     term: 'Supabase',
     category: 'Infraestrutura de Dados',
     summary:
-      'Plataforma Postgres gerenciada com autenticação, RLS e APIs — tratada no HexaFlow estritamente como um Outbound Adapter de persistência.',
-    impact: 'Queries e políticas ficam encapsuladas fora do núcleo de regras da empresa.',
+      'Plataforma Postgres gerenciada com autenticação, RLS e APIs — encapsulada estritamente como um Outbound Adapter de persistência.',
+    impact: 'Queries e políticas ficam isoladas fora do núcleo de regras da empresa.',
   },
   workers: {
     key: 'workers',
-    term: 'Cloudflare Workers',
-    category: 'Edge Runtime',
+    term: 'Workers & Edge Runtime',
+    category: 'Processamento Assíncrono',
     summary:
-      'Execução serverless distribuída na borda para webhooks e APIs de baixa latência, isolada como camada de entrada/adaptação.',
-    impact: 'Eventos de edge são sanitizados em N1 e roteados com segurança para os Ports.',
+      'Processos ou funções distribuídas que escutam filas e webhooks em segundo plano para processar eventos sem travar a API principal.',
+    impact: 'Eventos são sanitizados na fronteira antes de acionar a análise AST.',
+  },
+  open_core: {
+    key: 'open_core',
+    term: 'Open-Core',
+    category: 'Modelo Open-Source',
+    summary:
+      'Modelo em que o motor principal é 100% código aberto (auditoria livre no GitHub), enquanto recursos gerenciados em nuvem e governança corporativa são opcionais.',
+    impact: 'Você valida e roda o mesmo motor localmente sem depender de caixa-preta.',
+  },
+  self_hosted: {
+    key: 'self_hosted',
+    term: 'Self-Hosted',
+    category: 'Implantação & Soberania',
+    summary:
+      'Execução integral da plataforma dentro dos seus próprios servidores ou máquina local via Docker, sem trafegar código para infraestrutura externa.',
+    impact: 'Controle total sobre rede, chaves de IA e dados sensíveis no plano Community.',
+  },
+  pull_request: {
+    key: 'pull_request',
+    term: 'Pull Request (PR)',
+    category: 'Fluxo Git & Code Review',
+    summary:
+      'Solicitação formal no GitHub ou GitLab que agrupa uma correção em branch separada para revisão técnica antes de entrar no código principal.',
+    impact: 'O Hexatriage entrega o PR já testado, com diagnóstico de causa raiz e plano de rollback.',
+  },
+  webhook: {
+    key: 'webhook',
+    term: 'Webhook',
+    category: 'Integração em Tempo Real',
+    summary:
+      'Chamada HTTP automática disparada por serviços como Sentry, Stripe ou Datadog no instante exato em que ocorre um erro ou evento.',
+    impact: 'Dispara a triagem autônoma em milissegundos sem precisar consultar logs manualmente.',
+  },
+  byok: {
+    key: 'byok',
+    term: 'BYOK (Bring Your Own Key)',
+    category: 'Soberania de IA',
+    summary:
+      'Sigla para "Traga Sua Própria Chave": você conecta diretamente suas credenciais da OpenAI, Anthropic ou Gemini sem intermediários.',
+    impact: 'Zero markup sobre tokens e controle direto de faturamento e privacidade no seu provedor.',
+  },
+  ollama: {
+    key: 'ollama',
+    term: 'Ollama (Modelos Locais)',
+    category: 'IA On-Premise',
+    summary:
+      'Ferramenta open-source para executar modelos de linguagem (LLMs) localmente na sua própria máquina ou servidor privado, sem acesso à internet.',
+    impact: 'Permite análise de incidentes com 100% dos dados permanecendo dentro da sua rede.',
+  },
+  auto_merge: {
+    key: 'auto_merge',
+    term: 'Auto-Merge (Bloqueado)',
+    category: 'Segurança em Produção',
+    summary:
+      'Prática arriscada em que uma automação aplica código diretamente na branch principal (`main`) sem revisão de um engenheiro.',
+    impact: 'No Hexatriage, `autoMerge: false` é uma trava arquitetural obrigatória em todos os planos.',
+  },
+  zero_data_retention: {
+    key: 'zero_data_retention',
+    term: 'Zero-Data Retention',
+    category: 'Privacidade & Compliance',
+    summary:
+      'Política técnica e contratual que proíbe armazenar logs, trechos de código ou diffs após o processamento — e impede uso para treinar modelos externos.',
+    impact: 'Seu código proprietário nunca alimenta bases de treinamento de terceiros.',
+  },
+  stack_trace: {
+    key: 'stack_trace',
+    term: 'Stack Trace',
+    category: 'Diagnóstico de Erros',
+    summary:
+      'Rastro completo da sequência de chamadas de funções no momento em que ocorreu uma exceção, indicando arquivo e linha exata da falha.',
+    impact: 'Cruzado diretamente com a AST e o histórico de commits para isolar a causa raiz.',
+  },
+  hmac: {
+    key: 'hmac',
+    term: 'Verificação HMAC',
+    category: 'Segurança de Webhooks',
+    summary:
+      'Assinatura criptográfica gerada com chave secreta compartilhada para autenticar que o webhook realmente veio de uma origem confiável.',
+    impact: 'Bloqueia payloads forjados ou adulterados antes mesmo de entrarem na fila de triagem.',
+  },
+  backoff: {
+    key: 'backoff',
+    term: 'Retry Exponencial (Backoff)',
+    category: 'Resiliência de Sistemas',
+    summary:
+      'Política que repete operações após falhas temporárias aumentando progressivamente o intervalo de espera para não derrubar o banco ou API.',
+    impact: 'Evita cascata de timeouts quando conexões atingem pico transiente em produção.',
+  },
+  vendor_lock_in: {
+    key: 'vendor_lock_in',
+    term: 'Vendor Lock-In',
+    category: 'Liberdade Arquitetural',
+    summary:
+      'Dependência rígida de um único fornecedor ou plataforma proprietária que torna difícil ou caro migrar seu código e fluxo depois.',
+    impact: 'Núcleo Apache 2.0, BYOK e Ollama garantem liberdade para rodar local ou na Cloud.',
+  },
+  vpc_peering: {
+    key: 'vpc_peering',
+    term: 'VPC Peering & Runners Dedicados',
+    category: 'Infraestrutura Enterprise',
+    summary:
+      'Interconexão privada direta entre redes na nuvem com executores isolados, evitando que código e logs trafeguem pela internet pública.',
+    impact: 'Atende requisitos rígidos de segurança bancária, LGPD e compliance corporativo.',
+  },
+  sso_rbac: {
+    key: 'sso_rbac',
+    term: 'SSO SAML & RBAC',
+    category: 'Controle de Acesso',
+    summary:
+      'Login único corporativo (Single Sign-On via SAML) combinado com permissões baseadas em função (Role-Based Access Control) para auditoria.',
+    impact: 'Define com precisão quem na organização pode aprovar e revisar alterações críticas.',
+  },
+  monorepo: {
+    key: 'monorepo',
+    term: 'Monorepos & Microsserviços',
+    category: 'Topologia de Código',
+    summary:
+      'Monorepos reúnem vários pacotes/serviços em um único repositório Git; microsserviços dividem o sistema em serviços independentes conectados por rede.',
+    impact: 'A análise AST e cross-repo rastreia impactos entre serviços sem perder contexto.',
+  },
+  docker: {
+    key: 'docker',
+    term: 'Docker (Container)',
+    category: 'Empacotamento & Execução',
+    summary:
+      'Plataforma de containers que empacota o motor com todas as dependências em uma imagem portátil e isolada, pronta para rodar em um comando.',
+    impact: 'Permite subir o Hexatriage localmente em segundos com isolamento garantido.',
+  },
+  apache_2: {
+    key: 'apache_2',
+    term: 'Licença Apache 2.0',
+    category: 'Licenciamento Open-Source',
+    summary:
+      'Licença open-source permissiva amplamente adotada em infraestrutura corporativa, permitindo uso comercial, inspeção e modificação com proteção de patentes.',
+    impact: 'Garante uso seguro e auditável em empresas sem restrições virais de código.',
+  },
+  observabilidade: {
+    key: 'observabilidade',
+    term: 'Observabilidade (Logs, Traces & Métricas)',
+    category: 'Monitoramento em Produção',
+    summary:
+      'Conjunto de sinais emitidos pelo sistema em produção (erros no Sentry, latência p99 no Datadog, alarmes no CloudWatch e breadcrumbs) para entender falhas.',
+    impact: 'Alimenta o Hexatriage com contexto real no segundo em que um incidente acontece.',
+  },
+  rollback: {
+    key: 'rollback',
+    term: 'Plano de Rollback',
+    category: 'Segurança de Deploy',
+    summary:
+      'Procedimento seguro e documentado para desfazer imediatamente uma alteração caso surjam anomalias após o deploy.',
+    impact: 'Todo Pull Request validado já inclui instruções claras de reversão segura.',
+  },
+  deterministic: {
+    key: 'deterministic',
+    term: 'Análise Determinística',
+    category: 'Confiabilidade Técnica',
+    summary:
+      'Processo baseado em regras verificáveis (AST, contratos e testes reais) que produz resultados consistentes e auditáveis, em vez de "adivinhações".',
+    impact: 'Reduz alucinações e ruído antes mesmo de abrir um Pull Request para o time.',
+  },
+  dto: {
+    key: 'dto',
+    term: 'DTO (Data Transfer Object)',
+    category: 'Arquitetura de Software',
+    summary:
+      'Objeto simples e fortemente tipado usado para transportar dados entre camadas (como do Adapter de entrada para o caso de uso) sem expor entidades internas.',
+    impact: 'Garante validação de fronteira e desacoplamento limpo entre camadas.',
   },
 };
 
 const GLOSSARY_PATTERNS: Array<{ regex: RegExp; key: GlossaryTermKey }> = [
+  { regex: /\bZero-Data Retention\b/i, key: 'zero_data_retention' },
   { regex: /\bPorts\s*&\s*Adapters\b/i, key: 'ports_adapters' },
   { regex: /\bArquitetura Hexagonal\b/i, key: 'hexagonal' },
   { regex: /\bHuman-in-the-Loop\b/i, key: 'human_in_the_loop' },
+  { regex: /\bHuman Review\b/i, key: 'human_in_the_loop' },
   { regex: /\bBlast Radius\b/i, key: 'blast_radius' },
   { regex: /\bClean Code\b/i, key: 'clean_code' },
   { regex: /\bCore Domain\b/i, key: 'core_domain' },
+  { regex: /\bHexatriage Core\b/i, key: 'core_domain' },
   { regex: /\bValue Objects?\b/i, key: 'value_object' },
-  { regex: /\bInbound Adapter\b/i, key: 'inbound_adapter' },
+  { regex: /\bInbound (?:Ports?|Adapters?)\b/i, key: 'inbound_adapter' },
   { regex: /\bOutbound (?:Ports?|Adapters?)\b/i, key: 'outbound_ports' },
   { regex: /\bEarly Returns?\b/i, key: 'early_return' },
+  { regex: /\bPull Requests?\b/i, key: 'pull_request' },
+  { regex: /\bOpen-Source Core\b/i, key: 'open_core' },
+  { regex: /\bOpen-Core\b/i, key: 'open_core' },
+  { regex: /\bSelf-Hosted\b/i, key: 'self_hosted' },
+  { regex: /\bStack\s*traces?\b/i, key: 'stack_trace' },
+  { regex: /\bvendor lock-in\b/i, key: 'vendor_lock_in' },
+  { regex: /\block-in\b/i, key: 'vendor_lock_in' },
+  { regex: /\bVPC Peering\b/i, key: 'vpc_peering' },
+  { regex: /\bSSO SAML\b/i, key: 'sso_rbac' },
+  { regex: /\bRBAC\b/, key: 'sso_rbac' },
+  { regex: /\bauto[-]?merge(?:\s*:\s*false)?\b/i, key: 'auto_merge' },
+  { regex: /\bApache[- ]2\.0\b/i, key: 'apache_2' },
+  { regex: /\bretry exponencial\b/i, key: 'backoff' },
+  { regex: /\bRetryPolicy\b/, key: 'backoff' },
+  { regex: /\bbackoff\b/i, key: 'backoff' },
   { regex: /\bCloudflare Workers\b/i, key: 'workers' },
   { regex: /\bSupabase\b/i, key: 'supabase' },
   { regex: /\b(?:testes\s+)?E2E\b/i, key: 'e2e' },
-  { regex: /\bsandboxed?\b/i, key: 'sandbox' },
+  { regex: /\bsandbox(?:es|ed)?\b/i, key: 'sandbox' },
+  { regex: /\bwebhooks?\b/i, key: 'webhook' },
+  { regex: /\bmonorepos?\b/i, key: 'monorepo' },
+  { regex: /\bmicrosserviços\b/i, key: 'monorepo' },
+  { regex: /\bobservabilidade\b/i, key: 'observabilidade' },
+  { regex: /\btraces distribuídos\b/i, key: 'observabilidade' },
+  { regex: /\blatência p99\b/i, key: 'observabilidade' },
+  { regex: /\bbreadcrumbs\b/i, key: 'observabilidade' },
+  { regex: /\bdeterminístic[ao]s?\b/i, key: 'deterministic' },
+  { regex: /\bárvore sintática\b/i, key: 'ast' },
+  { regex: /\brollback\b/i, key: 'rollback' },
+  { regex: /\bDocker\b/i, key: 'docker' },
+  { regex: /\bOllama\b/i, key: 'ollama' },
+  { regex: /\bBYOK\b/, key: 'byok' },
+  { regex: /\bHMAC\b/, key: 'hmac' },
+  { regex: /\bDTO\b/, key: 'dto' },
   { regex: /\bITIL\b/i, key: 'itil' },
   { regex: /\bDRY\b/, key: 'dry' },
   { regex: /\bRCA\b/, key: 'rca' },

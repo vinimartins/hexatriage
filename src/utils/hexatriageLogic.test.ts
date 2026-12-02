@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DOCKER_QUICKSTART_COMMAND,
+  HEXAGONAL_NODES,
+  HEXATRIAGE_FAQS,
+  HEXATRIAGE_TIERS,
+  HOW_IT_WORKS_PILLARS,
+  INTEGRATIONS_STRIP,
+  SECURITY_PRINCIPLES,
+  SIMULATION_TABS,
+  getHexagonalNodeById,
+  getSimulationTabById,
+  isNodeConnectedTo,
+  toggleAccordionId,
+  validateOnboardingForm,
+} from './hexatriageLogic';
+import { TECHNICAL_GLOSSARY, tokenizeGlossaryText } from './pipelineLogic';
+
+test('live simulation exposes 3 incident lifecycle tabs with validated PR #1428', () => {
+  assert.equal(SIMULATION_TABS.length, 3);
+  assert.deepEqual(
+    SIMULATION_TABS.map((t) => t.id),
+    ['ingest', 'ast', 'pr']
+  );
+  const prTab = getSimulationTabById('pr');
+  assert.equal(prTab.prHeader?.number, 'PR #1428');
+  assert.equal(prTab.prHeader?.testsBadge, '42/42 Sandbox Tests Passed');
+  assert.ok(DOCKER_QUICKSTART_COMMAND.includes('ghcr.io/hexatriage/engine:latest'));
+  assert.equal(INTEGRATIONS_STRIP.length, 7);
+});
+
+test('how-it-works pillars, security principles, and hexagonal diagram nodes are complete', () => {
+  assert.equal(HOW_IT_WORKS_PILLARS.length, 3);
+  assert.equal(SECURITY_PRINCIPLES.length, 4);
+
+  const inbound = HEXAGONAL_NODES.filter((n) => n.group === 'inbound');
+  const core = HEXAGONAL_NODES.filter((n) => n.group === 'core');
+  const outbound = HEXAGONAL_NODES.filter((n) => n.group === 'outbound');
+  assert.equal(inbound.length, 4);
+  assert.equal(core.length, 3);
+  assert.equal(outbound.length, 2);
+
+  const sentry = getHexagonalNodeById('sentry');
+  assert.equal(sentry.label, 'Sentry');
+  assert.equal(isNodeConnectedTo('sentry', 'ast-analyzer'), true);
+  assert.equal(isNodeConnectedTo('sentry', 'slack'), false);
+});
+
+test('pricing tiers and FAQ cover Community, Pro Cloud, Enterprise, and AST languages', () => {
+  assert.deepEqual(
+    HEXATRIAGE_TIERS.map((t) => t.id),
+    ['community', 'pro', 'enterprise']
+  );
+  assert.equal(HEXATRIAGE_TIERS[0].price, 'R$ 0');
+  assert.equal(HEXATRIAGE_TIERS[1].price, 'US$ 99');
+  assert.equal(HEXATRIAGE_TIERS[1].highlighted, true);
+  assert.equal(HEXATRIAGE_TIERS[2].price, 'Sob consulta');
+
+  const astFaq = HEXATRIAGE_FAQS.find((f) => f.id === 'ast-languages');
+  assert.ok(astFaq?.answer.includes('TypeScript'));
+  assert.ok(astFaq?.answer.includes('Python'));
+  assert.ok(astFaq?.answer.includes('Go'));
+  assert.ok(astFaq?.answer.includes('Java'));
+  assert.ok(astFaq?.answer.includes('Rust'));
+
+  assert.deepEqual(toggleAccordionId(['a'], 'b'), ['a', 'b']);
+  assert.deepEqual(toggleAccordionId(['a', 'b'], 'a'), ['b']);
+});
+
+test('validateOnboardingForm validates required fields and sanitizes input', () => {
+  const invalid = validateOnboardingForm({
+    name: 'A',
+    email: 'bad',
+    company: 'X',
+    tierId: 'pro',
+    stack: 'TS',
+  });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.name);
+  assert.ok(invalid.errors.email);
+  assert.ok(invalid.errors.company);
+  assert.ok(invalid.errors.stack);
+
+  const valid = validateOnboardingForm({
+    name: '  Lucas Almeida ',
+    email: ' lucas@acme.dev ',
+    company: ' Acme Pay ',
+    tierId: 'pro',
+    stack: ' TypeScript, Sentry, Postgres ',
+  });
+  assert.equal(valid.valid, true);
+  assert.equal(valid.sanitized.name, 'Lucas Almeida');
+  assert.equal(valid.sanitized.email, 'lucas@acme.dev');
+});
+
+test('Hexatriage technical jargons tokenize into informative glossary entries', () => {
+  const sample =
+    'Open-Source Core Self-Hosted via Docker com observabilidade, AST, webhook HMAC, BYOK, Ollama, Zero-Data Retention, VPC Peering, SSO SAML, RBAC e plano de rollback sem auto-merge.';
+  const termKeys = tokenizeGlossaryText(sample)
+    .filter((t) => t.type === 'term')
+    .map((t) => t.key);
+
+  for (const expected of [
+    'open_core',
+    'self_hosted',
+    'docker',
+    'observabilidade',
+    'ast',
+    'webhook',
+    'hmac',
+    'byok',
+    'ollama',
+    'zero_data_retention',
+    'vpc_peering',
+    'sso_rbac',
+    'rollback',
+    'auto_merge',
+  ] as const) {
+    assert.ok(termKeys.includes(expected), `Expected glossary token for ${expected}`);
+    assert.ok(TECHNICAL_GLOSSARY[expected].summary.length > 20);
+  }
+});

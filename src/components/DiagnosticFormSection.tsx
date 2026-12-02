@@ -90,7 +90,7 @@ export function DiagnosticFormSection({
     setIsSubmitting(true);
     setCopiedBriefing(false);
 
-    const planName = PLAN_OPTIONS.find((p) => p.id === result.sanitized.planId)?.name ?? 'PoC de Velocidade';
+    const planName = PLAN_OPTIONS.find((p) => p.id === result.sanitized.planId)?.name ?? 'Expansão · Pro Cloud';
     const delivery = await submitDiagnosticLead(result.sanitized, planName, LEAD_CONFIG);
 
     setIsSubmitting(false);
@@ -123,7 +123,7 @@ export function DiagnosticFormSection({
 
   const selectedPlanName =
     PLAN_OPTIONS.find((p) => p.id === (submissionResult?.payload.planId ?? selectedPlanId))?.name ??
-    'PoC de Velocidade';
+    'Expansão · Pro Cloud';
 
   const submittedData = submissionResult?.payload ?? null;
   const isFallbackWarning = submissionResult?.status === 'endpoint_failed_fallback';
@@ -135,27 +135,27 @@ export function DiagnosticFormSection({
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
           {/* Left Pitch */}
           <RevealSection className="lg:col-span-5">
-            <p className="font-mono text-xs font-medium text-sky-400">06. Diagnóstico B2B</p>
+            <p className="font-mono text-xs font-medium text-sky-400">06. Onboarding Cloud &amp; Enterprise</p>
             <h2
               className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl"
               style={{ textWrap: 'balance' }}
             >
-              Implante uma célula autônoma de engenharia com rigor arquitetural.
+              Conecte seus repositórios e observabilidade em minutos.
             </h2>
             <p className="mt-4 text-base leading-relaxed text-slate-300">
-              Sessão executiva direta com arquitetos de software. Mapeamos sua fila corporativa N1/N2, fronteiras
-              hexagonais e política de revisão para estruturar sua PoC em 2 semanas.
+              Inicie seu workspace na Pro Cloud (grátis para começar) ou agende a implantação Enterprise com VPC
+              Peering, Zero-Data Retention e política de aprovação para times de 10 a 80+ devs.
             </p>
 
             <dl className="mt-8 space-y-4 border-t border-slate-800 pt-6 text-sm">
               <div>
                 <dt className="font-semibold text-slate-100">Conversa técnica entre pares</dt>
                 <dd className="mt-1 text-slate-400">
-                  <GlossaryText text="Sem pitch genérico: avaliamos Blast Radius, runners sandboxed, DRY, Ports & Adapters e Human-in-the-Loop." />
+                  <GlossaryText text="Sem pitch genérico: avaliamos stack de observabilidade, AST, Blast Radius, sandboxes e Human-in-the-Loop." />
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold text-slate-100">Modelo selecionado</dt>
+                <dt className="font-semibold text-slate-100">Estágio selecionado</dt>
                 <dd className="mt-1 font-mono text-xs text-emerald-400">{selectedPlanName}</dd>
               </div>
             </dl>
@@ -322,7 +322,7 @@ export function DiagnosticFormSection({
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="rafael@payflow.com.br"
+                      placeholder="rafael@empresa.com.br"
                       aria-invalid={Boolean(errors.email)}
                       className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
                     />
@@ -330,42 +330,40 @@ export function DiagnosticFormSection({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="diag-company-role" className="block text-xs font-medium text-slate-200">
-                      Empresa &amp; Cargo
-                    </label>
-                    <input
-                      id="diag-company-role"
-                      name="companyAndRole"
-                      type="text"
-                      value={companyAndRole}
-                      onChange={(e) => setCompanyAndRole(e.target.value)}
-                      placeholder="Ex.: CTO na PayFlow (SaaS)"
-                      aria-invalid={Boolean(errors.companyAndRole)}
-                      className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
-                    />
-                    {errors.companyAndRole && (
-                      <p className="mt-1 text-xs text-rose-400">{errors.companyAndRole}</p>
-                    )}
-                  </div>
+                <div>
+                  <label htmlFor="diag-company-role" className="block text-xs font-medium text-slate-200">
+                    Empresa &amp; Cargo
+                  </label>
+                  <input
+                    id="diag-company-role"
+                    name="companyAndRole"
+                    type="text"
+                    value={companyAndRole}
+                    onChange={(e) => setCompanyAndRole(e.target.value)}
+                    placeholder="Ex.: Head de Engenharia na SaaSFlow (35 devs)"
+                    aria-invalid={Boolean(errors.companyAndRole)}
+                    className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+                  />
+                  {errors.companyAndRole && (
+                    <p className="mt-1 text-xs text-rose-400">{errors.companyAndRole}</p>
+                  )}
+                </div>
 
-                  <div>
-                    <label htmlFor="diag-team-stack" className="block text-xs font-medium text-slate-200">
-                      Tamanho do Time &amp; Stack
-                    </label>
-                    <input
-                      id="diag-team-stack"
-                      name="teamAndStack"
-                      type="text"
-                      value={teamAndStack}
-                      onChange={(e) => setTeamAndStack(e.target.value)}
-                      placeholder="Ex.: 28 devs · TS, Node, Supabase"
-                      aria-invalid={Boolean(errors.teamAndStack)}
-                      className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
-                    />
-                    {errors.teamAndStack && <p className="mt-1 text-xs text-rose-400">{errors.teamAndStack}</p>}
-                  </div>
+                <div>
+                  <label htmlFor="diag-team-stack" className="block text-xs font-medium text-slate-200">
+                    Tamanho do Time &amp; Stack
+                  </label>
+                  <input
+                    id="diag-team-stack"
+                    name="teamAndStack"
+                    type="text"
+                    value={teamAndStack}
+                    onChange={(e) => setTeamAndStack(e.target.value)}
+                    placeholder="Ex.: 28 devs • Node/TS, React, Postgres, GitHub, Jira"
+                    aria-invalid={Boolean(errors.teamAndStack)}
+                    className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+                  />
+                  {errors.teamAndStack && <p className="mt-1 text-xs text-rose-400">{errors.teamAndStack}</p>}
                 </div>
 
                 <div>
@@ -397,7 +395,7 @@ export function DiagnosticFormSection({
                     rows={3}
                     value={bottleneck}
                     onChange={(e) => setBottleneck(e.target.value)}
-                    placeholder="Ex.: 40% da semana sênior vai para bugs, webhooks falhando e N1/N2 — queremos IA sem quebrar Hexagonal/DRY."
+                    placeholder="Ex.: Nosso time sênior perde ~40% da sprint investigando bugs de integração e chamados escalados do suporte."
                     aria-invalid={Boolean(errors.bottleneck)}
                     className="mt-1.5 w-full rounded-md border border-slate-700 bg-[#040507] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
                   />

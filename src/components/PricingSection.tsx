@@ -6,20 +6,36 @@ import { GlossaryText } from './TechTerm';
 interface PricingSectionProps {
   selectedPlanId: PlanOption['id'];
   onSelectPlan: (planId: PlanOption['id']) => void;
+  onSelectSelfHosted: () => void;
 }
 
-export function PricingSection({ selectedPlanId, onSelectPlan }: PricingSectionProps) {
+const STAGE_LABELS: Record<PlanOption['id'], string> = {
+  poc: 'Estágio 1 · Descoberta',
+  core: 'Estágio 2 · Expansão',
+  governance: 'Estágio 3 · Escala',
+};
+
+export function PricingSection({
+  selectedPlanId,
+  onSelectPlan,
+  onSelectSelfHosted,
+}: PricingSectionProps) {
   return (
     <section id="planos" className="border-b border-slate-800/80 bg-[#040507] py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <RevealSection className="max-w-3xl">
-          <p className="font-mono text-xs font-medium text-sky-400">05. Modelos de Contratação B2B</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl" style={{ textWrap: 'balance' }}>
-            Comece com uma PoC Corporativa de 2 semanas ou implante a esteira completa.
+          <p className="font-mono text-xs font-medium text-sky-400">
+            05. Do Open-Source à Escala Enterprise
+          </p>
+          <h2
+            className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl"
+            style={{ textWrap: 'balance' }}
+          >
+            Comece grátis no seu terminal, escale para a Cloud quando não quiser manter infra.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-300">
-            Formatos executivos estruturados para comprovar ROI operacional em tickets reais antes de expandir a célula
-            autônoma para múltiplos squads.
+            Três estágios naturais de maturidade: valide com Docker e sua própria chave de API, migre para sandboxes
+            gerenciados na Pro Cloud ou padronize a governança da empresa inteira no Enterprise.
           </p>
         </RevealSection>
 
@@ -27,10 +43,12 @@ export function PricingSection({ selectedPlanId, onSelectPlan }: PricingSectionP
           {PLAN_OPTIONS.map((plan, index) => {
             const isHighlighted = Boolean(plan.highlighted);
             const isActiveSelection = selectedPlanId === plan.id;
+            const isSelfHosted = plan.id === 'poc';
 
             return (
               <RevealSection key={plan.id} delay={index * 0.07} className="h-full">
                 <article
+                  data-testid={`pricing-card-${plan.id}`}
                   className={`flex h-full flex-col justify-between rounded-xl border p-6 sm:p-7 transition-colors ${
                     isHighlighted
                       ? 'border-sky-400/50 bg-[#12141A]'
@@ -39,14 +57,17 @@ export function PricingSection({ selectedPlanId, onSelectPlan }: PricingSectionP
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono text-slate-300">{plan.cadence}</span>
+                      <span className="font-mono text-slate-300">{STAGE_LABELS[plan.id]}</span>
                       {isHighlighted && (
                         <span className="font-mono font-semibold text-emerald-400">Recomendado</span>
                       )}
                     </div>
 
                     <h3 className="mt-3 text-xl font-semibold text-slate-50">{plan.name}</h3>
-                    <p className="mt-1 text-xs font-medium text-sky-300">{plan.audience}</p>
+                    <div className="mt-1.5 font-mono text-lg font-semibold text-sky-400 tabular-nums">
+                      {plan.cadence}
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-slate-300">{plan.audience}</p>
                     <p className="mt-3 text-sm leading-relaxed text-slate-300">
                       <GlossaryText text={plan.summary} />
                     </p>
@@ -66,7 +87,8 @@ export function PricingSection({ selectedPlanId, onSelectPlan }: PricingSectionP
                   <div className="mt-8 pt-2">
                     <button
                       type="button"
-                      onClick={() => onSelectPlan(plan.id)}
+                      data-testid={`pricing-cta-${plan.id}`}
+                      onClick={() => (isSelfHosted ? onSelectSelfHosted() : onSelectPlan(plan.id))}
                       className={`w-full inline-flex items-center justify-center gap-2 rounded-md px-4 py-3 text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                         isHighlighted
                           ? 'bg-sky-400 text-slate-950 hover:bg-sky-300'

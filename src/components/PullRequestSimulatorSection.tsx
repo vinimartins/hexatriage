@@ -64,7 +64,7 @@ export function PullRequestSimulatorSection({ onSelectPoc }: PullRequestSimulato
         <RevealSection className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="font-mono text-xs font-medium text-sky-400">
-              Simulador de Pull Request · Clean Code no GitHub
+              Simulador de Pull Request · Cenário Demonstrativo (PR #1084)
             </p>
             <h2
               className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl"

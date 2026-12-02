@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Github, Menu, Moon, Sun, X } from 'lucide-react';
 import { ResolvedTheme, ThemePreference } from '../utils/themeLogic';
 
 interface NavbarProps {
@@ -10,11 +10,11 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
-  { label: 'Por que B2B', href: '#gargalo' },
+  { label: 'Pilares', href: '#pilares' },
+  { label: 'Módulos OSS', href: '#oss-workbench' },
   { label: 'Esteira ITIL', href: '#esteira' },
   { label: 'Governança', href: '#diferenciais' },
-  { label: 'Case piloto', href: '#case-piloto' },
-  { label: 'Implantação', href: '#planos' },
+  { label: 'Planos', href: '#planos' },
 ];
 
 export function HexaFlowLogo() {
@@ -54,7 +54,7 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#040507]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         {/* Zone 1: Brand wordmark only */}
         <a
           href="#topo"
@@ -65,7 +65,7 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
         </a>
 
         {/* Zone 2: 5 concise single-line nav links */}
-        <nav aria-label="Navegação principal" className="hidden md:flex items-center gap-6">
+        <nav aria-label="Navegação principal" className="hidden lg:flex items-center gap-5">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}
@@ -77,8 +77,8 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
           ))}
         </nav>
 
-        {/* Zone 3: Theme toggle + 1 primary action + mobile trigger */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Theme toggle + Core Open-Source link + Primary CTA + mobile trigger */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             data-testid="theme-toggle"
@@ -98,15 +98,24 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
             )}
           </button>
 
+          <a
+            href="#open-core"
+            data-testid="nav-open-core-link"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-[#0A0B0E] px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <Github className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+            <span>Open-Source</span>
+          </a>
+
           <button
             type="button"
             onClick={() => {
               setMobileOpen(false);
               onSelectPoc();
             }}
-            className="hidden sm:inline-flex items-center justify-center rounded-md bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#040507]"
+            className="hidden sm:inline-flex items-center justify-center rounded-md bg-sky-400 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#040507]"
           >
-            Agendar Diagnóstico B2B
+            Começar na Cloud
           </button>
 
           <button
@@ -114,7 +123,7 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
             aria-label={mobileOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex md:hidden items-center justify-center rounded-md border border-slate-800 bg-[#0A0B0E] p-2 text-slate-200 hover:border-slate-700 hover:text-white transition-colors min-h-[40px] min-w-[40px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            className="inline-flex lg:hidden items-center justify-center rounded-md border border-slate-800 bg-[#0A0B0E] p-2 text-slate-200 hover:border-slate-700 hover:text-white transition-colors min-h-[40px] min-w-[40px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -123,7 +132,7 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-slate-800 bg-[#0A0B0E] px-4 py-4">
+        <div className="lg:hidden border-t border-slate-800 bg-[#0A0B0E] px-4 py-4">
           <nav aria-label="Navegação mobile" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => (
               <a
@@ -135,6 +144,14 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
                 {item.label}
               </a>
             ))}
+            <a
+              href="#open-core"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-md px-3 py-2.5 text-sm font-medium text-sky-300 hover:bg-slate-800/60 hover:text-white transition-colors min-h-[44px] flex items-center gap-2"
+            >
+              <Github className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Open-Source</span>
+            </a>
             <button
               type="button"
               onClick={() => {
@@ -143,7 +160,7 @@ export function Navbar({ onSelectPoc, resolvedTheme, preference, onToggleTheme }
               }}
               className="mt-2 w-full rounded-md bg-sky-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-300 transition-colors min-h-[44px] cursor-pointer"
             >
-              Agendar Diagnóstico B2B
+              Começar na Cloud
             </button>
           </nav>
         </div>
