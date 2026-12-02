@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   Bot,
   Check,
@@ -50,18 +51,18 @@ export function HexatriageHero({ onShowQuickstart }: HexatriageHeroProps) {
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
               <p className="font-mono text-xs font-medium tracking-wide text-cyan-700 dark:text-[#06B6D4]">
-                <GlossaryText text="CLI open-source · execução local" />
+                <GlossaryText text="Inbox Sentry · self-hosted" />
               </p>
 
               <h1
                 className="mt-4 font-bold tracking-tight text-slate-950 dark:text-white leading-[1.1]"
                 style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.4rem)', textWrap: 'balance' }}
               >
-                Verificadores locais para limites de arquitetura e dados sensíveis.
+                Inbox self-hosted para alertas Sentry.
               </h1>
 
               <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                <GlossaryText text="HexaFlow reúne verificadores heurísticos, redação local e formatação de evidências. Um receiver experimental aceita alertas Sentry event_alert assinados; análise de repositório, IA, sandbox e criação de Pull Requests ainda não estão implementados." />
+                <GlossaryText text="HexaTriage é uma inbox local para alertas Sentry assinados: valida o webhook, minimiza dados, deduplica eventos e mostra os incidentes recebidos. Diagnóstico de código, IA, sandbox e Pull Requests ainda não estão implementados." />
               </p>
 
               {/* CTAs */}
@@ -75,6 +76,15 @@ export function HexatriageHero({ onShowQuickstart }: HexatriageHeroProps) {
                   <span>Ver quickstart local</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
+
+                <a
+                  href="/app"
+                  data-testid="hero-inbox-cta"
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-violet-300 bg-white px-5 py-3 text-sm font-semibold text-violet-800 transition-colors hover:border-violet-500 hover:bg-violet-50 dark:border-violet-800 dark:bg-[#0F1524] dark:text-violet-200 dark:hover:bg-violet-950/40"
+                >
+                  <Activity className="h-4 w-4" aria-hidden="true" />
+                  <span>Abrir inbox local</span>
+                </a>
 
                 <a
                   href="https://github.com/vinimartins/hexatriage"
@@ -349,7 +359,7 @@ export function HexatriageHero({ onShowQuickstart }: HexatriageHeroProps) {
         <div className="mt-10 border-t border-slate-200 dark:border-slate-800/80 pt-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-              Sentry experimental · demais conectores planejados
+              Sentry implementado · demais conectores planejados
             </span>
             <ul
               aria-label="Conectores planejados, ainda não implementados"

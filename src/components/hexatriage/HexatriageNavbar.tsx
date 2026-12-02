@@ -11,6 +11,7 @@ interface HexatriageNavbarProps {
 }
 
 const NAV_LINKS = [
+  { label: 'Inbox local', href: '/app' },
   { label: 'Como Funciona', href: '#como-funciona' },
   { label: 'Arquitetura', href: '#arquitetura' },
   { label: 'Open-Core & Segurança', href: '#open-core' },

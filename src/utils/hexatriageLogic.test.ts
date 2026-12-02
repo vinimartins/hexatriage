@@ -29,7 +29,7 @@ test('demo exposes 3 static incident lifecycle fixtures without claiming a real 
   assert.equal(prTab.prHeader?.number, 'EXEMPLO');
   assert.equal(prTab.prHeader?.testsBadge, 'Testes não executados');
   assert.match(prTab.summary, /não gera patch/);
-  assert.ok(DOCKER_QUICKSTART_COMMAND.includes('docker build -f docker/Dockerfile'));
+  assert.ok(DOCKER_QUICKSTART_COMMAND.includes('docker build -f docker/Dockerfile.app'));
   assert.equal(INTEGRATIONS_STRIP.length, 7);
 });
 
@@ -45,12 +45,13 @@ test('how-it-works pillars, security principles, and hexagonal diagram nodes are
   assert.equal(outbound.length, 2);
 
   const sentry = getHexagonalNodeById('sentry');
-  assert.equal(sentry.label, 'Sentry event_alert · experimental');
-  assert.equal(isNodeConnectedTo('sentry', 'ast-analyzer'), true);
+  assert.equal(sentry.label, 'Sentry event_alert');
+  assert.equal(isNodeConnectedTo('sentry', 'noise-filter'), true);
+  assert.equal(isNodeConnectedTo('sentry', 'ast-analyzer'), false);
   assert.equal(isNodeConnectedTo('sentry', 'slack'), false);
 });
 
-test('pricing distinguishes the available CLI from planned hosted tiers', () => {
+test('pricing distinguishes the available self-hosted inbox and CLI from planned hosted tiers', () => {
   assert.deepEqual(
     HEXATRIAGE_TIERS.map((t) => t.id),
     ['community', 'pro', 'enterprise']
@@ -59,6 +60,8 @@ test('pricing distinguishes the available CLI from planned hosted tiers', () => 
   assert.equal(HEXATRIAGE_TIERS[1].price, 'Planejado');
   assert.equal(HEXATRIAGE_TIERS[1].highlighted, undefined);
   assert.equal(HEXATRIAGE_TIERS[2].price, 'Planejado');
+  assert.ok(HEXATRIAGE_TIERS[0].features.some((feature) => feature.includes('Inbox para Sentry')));
+  assert.ok(HEXATRIAGE_TIERS[0].features.some((feature) => feature.includes('API protegida por token')));
 
   const astFaq = HEXATRIAGE_FAQS.find((f) => f.id === 'ast-languages');
   assert.ok(astFaq?.answer.includes('.ts'));

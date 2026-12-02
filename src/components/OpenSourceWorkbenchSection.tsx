@@ -33,7 +33,7 @@ import {
 import { OssModuleId } from '../oss/types';
 import { RevealSection } from './RevealSection';
 
-type QuickstartViewTab = 'cli' | 'ci' | 'rules';
+type QuickstartViewTab = 'cli' | 'setup' | 'rules';
 
 export function OpenSourceWorkbenchSection() {
   const [activeModule, setActiveModule] = useState<OssModuleId>('boundary-guard');
@@ -118,8 +118,8 @@ export function OpenSourceWorkbenchSection() {
           '# 2. Sanitizar log antes de abrir ticket ou prompt:',
           'npx --yes tsx cli/hexaflow.ts redact logs/incidente.log',
         ].join('\n')
-      : quickstartTab === 'ci'
-      ? quickstart.ciWorkflowYaml
+      : quickstartTab === 'setup'
+      ? quickstart.localSetupScript
       : quickstart.rulesJson;
 
   return (
@@ -660,7 +660,7 @@ export function OpenSourceWorkbenchSection() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs font-medium text-sky-400">
-                  Quickstart Local &amp; CI · Adoção Modular
+                  Quickstart Local · Adoção Modular
                 </span>
                 <Layers className="h-4 w-4 text-sky-400 shrink-0" aria-hidden="true" />
               </div>
@@ -668,7 +668,7 @@ export function OpenSourceWorkbenchSection() {
                 Selecione só os pacotes que seu time quer ativar hoje
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Marque ou desmarque módulos para gerar na hora o comando CLI, o workflow de GitHub Actions e o{' '}
+                Marque ou desmarque módulos para gerar o comando CLI, um script local de configuração e o{' '}
                 <code className="font-mono text-sky-300">.hexaflow/rules.json</code>.
               </p>
 
@@ -707,7 +707,7 @@ export function OpenSourceWorkbenchSection() {
                   {(
                     [
                       { id: 'cli', label: 'CLI Local' },
-                      { id: 'ci', label: 'GitHub Actions' },
+                      { id: 'setup', label: 'Setup Local' },
                       { id: 'rules', label: 'rules.json' },
                     ] as const
                   ).map((tab) => (

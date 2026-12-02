@@ -1,58 +1,81 @@
-# HexaFlow — verificadores locais de arquitetura e dados
+# HexaTriage — inbox self-hosted para incidentes Sentry
 
-> **Estado da entrega:** este repositório contém verificadores CLI locais experimentais e um receiver experimental para alertas Sentry `event_alert`. Análise AST, integração de modelos, contexto de repositório, sandbox de correção e criação de Pull Requests ainda não estão implementados. As telas de pipeline são demonstrações estáticas, não incidentes ou PRs reais.
+> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. As telas de pipeline são demonstrações estáticas, não incidentes ou PRs reais.
 
-HexaFlow é um projeto open-source em desenvolvimento para ferramentas de engenharia. Hoje, a CLI executa verificações heurísticas sobre arquivos locais, mascara alguns formatos conhecidos e formata relatórios com dados fornecidos pelo usuário. O receiver Sentry valida a assinatura do corpo bruto, normaliza um subconjunto de campos de alertas de issue e grava o evento resultante localmente. Isso não diagnostica incidentes, analisa AST, gera patches ou abre Pull Requests.
+O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI continua oferecendo verificações heurísticas locais. O produto ainda não diagnostica a causa raiz, analisa o repositório, gera patches ou abre Pull Requests.
 
-O código deste repositório está sob Apache-2.0. Os comandos CLI não chamam modelos nem enviam os arquivos analisados a um serviço HexaFlow. Além do receiver Sentry experimental, conectores de observabilidade e serviços hospedados ainda não estão disponíveis; Ollama e BYOK também não foram implementados.
+O código está sob Apache-2.0. Nenhum modelo é chamado e nenhum arquivo do repositório é enviado para fora. Sentry `event_alert` é o único conector implementado; Ollama, BYOK, outros conectores e serviço hospedado não estão disponíveis.
 
----
-
-## O que está disponível hoje
+## Funcionalidades disponíveis
 
 - `check`: verifica padrões heurísticos de fronteiras e duplicação em arquivos TypeScript/JavaScript.
 - `redact`: imprime ao stdout uma versão com alguns padrões conhecidos mascarados; não modifica o arquivo original.
 - `evidence`: formata um relatório a partir de JSON explícito do usuário; não valida a veracidade das alegações.
-- `start:webhook`: recebe alertas Sentry `event_alert` assinados e grava um subconjunto normalizado em JSONL local.
+- Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL e remove duplicatas mesmo após reiniciar.
+- Inbox em `/app`: busca incidentes, apresenta detalhes e stack frames; exige token administrativo.
+- API: `GET /api/healthz`, `GET /api/incidents` e `GET /api/incidents/:eventId`.
+
+O receiver aceita somente `event_alert` com `action: triggered`; outros recursos ou ações não são ingeridos.
 
 Os verificadores podem gerar falsos positivos e negativos. Revise seus resultados; não use o redator como garantia de segurança.
 
-## Quickstart Local (CLI & Módulos-fonte)
+## Início rápido: serviço local
 
-Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não são publicados como pacotes npm independentes:
-
-```bash
-# Na raiz deste repositório, rodar auditoria heurística de fronteiras + DRY
-npx --yes tsx cli/hexaflow.ts check --only=boundary-guard,dry-audit src/
-
-# Imprimir no stdout texto com formatos sensíveis conhecidos mascarados
-npx --yes tsx cli/hexaflow.ts redact logs/incidente.log
-
-# Construir e executar localmente a imagem dos módulos CLI
-docker build -f docker/Dockerfile -t hexaflow-cli:local .
-docker run --rm -v "$PWD":/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/
-```
-
-O `pii-redactor` tem cobertura heurística de formatos conhecidos. `redact --verify-clean <diretório>` retorna erro quando encontra um desses padrões, mas uma execução limpa **não prova** que não há outros dados sensíveis. O `pr-evidence` gera um relatório a partir de um JSON fornecido pelo usuário; não executa testes nem atesta guardrails. As regras locais podem ser ajustadas em `.hexaflow/rules.json`; a CLI mantém `autoMerge: false`.
-
-### Receiver Sentry experimental
-
-O receiver suporta somente o recurso `event_alert` e a ação `triggered`. Ele verifica `Sentry-Hook-Signature` como HMAC-SHA256 dos bytes exatos do corpo, normaliza um subconjunto de campos, aplica a redação heurística e persiste o resultado em `.hexaflow/incidents.jsonl` antes de responder `202`.
+Requer Node.js 22.12+ e npm. Gere um token administrativo aleatório e obtenha o Client Secret da integração Sentry:
 
 ```bash
-# No shell local, leia o segredo sem gravá-lo no histórico do terminal.
 read -rsp "Sentry Client Secret: " SENTRY_CLIENT_SECRET
 printf '\n'
 export SENTRY_CLIENT_SECRET
-npm run start:webhook
-unset SENTRY_CLIENT_SECRET
+export HEXATRIAGE_ADMIN_TOKEN="$(openssl rand -hex 32)"
+
+npm ci
+npm run verify
+npm start
 ```
 
-Por padrão, escuta apenas em `127.0.0.1:8787`. Configure uma integração Sentry capaz de enviar issue alerts (`Sentry-Hook-Resource: event_alert`) para a URL `/webhooks/sentry`; este repositório não registra/configura a integração no Sentry. Para testes externos, use um túnel HTTPS confiável. O arquivo JSONL é append-only, criado com permissões restritas e ignorado pelo Git. Ele contém dados operacionais normalizados: defina retenção, backup e remoção de acordo com sua política.
+Abra `http://127.0.0.1:8787/app`, informe o token administrativo e configure no Sentry um issue alert para `https://SEU_HOST/webhooks/sentry`. O listener local aceita somente loopback por padrão. Para receber eventos externos, publique atrás de um proxy HTTPS com controles de rede.
 
-**Ainda não é um endpoint pronto para exposição irrestrita em produção:** não há deduplicação/idempotência contra replays, rate limiting, fila durável com retry ou monitoramento operacional. Use apenas em piloto controlado, atrás de TLS e controles de rede. O evento não aciona análise de repositório, modelo, sandbox, testes ou Pull Request.
+### Docker
 
-### Módulos Disponíveis (`src/oss/`)
+```bash
+cp .env.example .env
+# Edite .env: preencha SENTRY_CLIENT_SECRET e defina HEXATRIAGE_ADMIN_TOKEN
+docker build -f docker/Dockerfile.app -t hexatriage:local .
+docker run --rm \
+  -p 127.0.0.1:8787:8787 \
+  --env-file .env \
+  -e HEXATRIAGE_HOST=0.0.0.0 \
+  -e HEXATRIAGE_INCIDENTS_FILE=/data/incidents.jsonl \
+  -v hexatriage-data:/data \
+  hexatriage:local
+```
+
+O container expõe a inbox em `http://127.0.0.1:8787/app` e persiste incidentes no volume Docker. O mapeamento da porta fica em loopback; configure um proxy HTTPS para receber webhooks externos.
+
+### Desenvolvimento da interface
+
+Em um terminal, inicie a API; em outro, inicie o Vite. O proxy local encaminha `/api` e `/webhooks` ao receiver:
+
+```bash
+npm start
+# terminal 2
+npm run dev
+```
+
+**Limites operacionais:** não há rate limiting, múltiplos usuários, fila de retry, retenção automática ou suporte a múltiplas réplicas. O índice local aceita até 100.000 event IDs; arquive e gire o JSONL antes desse limite. Use uma instância única e restrinja a exposição com TLS e controles de rede. A redação é heurística, não uma garantia de remoção completa de dados sensíveis.
+
+## CLI local
+
+```bash
+npx --yes tsx cli/hexaflow.ts check --only=boundary-guard,dry-audit src/
+npx --yes tsx cli/hexaflow.ts redact logs/incidente.log
+npx --yes tsx cli/hexaflow.ts evidence --input=.hexaflow/pr-evidence.json
+```
+
+Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não são publicados como pacotes npm independentes. O `pii-redactor` reconhece apenas padrões conhecidos; `redact --verify-clean` sem detecções não prova ausência de dados sensíveis. O `pr-evidence` formata declarações fornecidas pelo usuário e não valida se são verdadeiras. As regras ficam em `.hexaflow/rules.json`; `autoMerge` permanece `false`.
+
+### Módulos disponíveis (`src/oss/`)
 - `boundary-guard` (`src/oss/boundaryGuard.ts`): heurísticas de texto para imports em caminhos conhecidos; suporta exceções com prazo em `.hexaflow/exceptions.json`. Não é um parser AST nem uma garantia de isolamento.
 - `dry-audit` (`src/oss/dryAudit.ts`): procura alguns padrões textuais (HMAC inline, retries manuais, mapas ad-hoc de idempotência, validação manual de tenant) e aponta os contratos configurados em `.hexaflow/rules.json`.
 - `pii-redactor` (`src/oss/piiRedactor.ts`): mascara alguns formatos conhecidos de dados e tokens; não é uma fronteira de segurança completa.
@@ -62,11 +85,11 @@ Por padrão, escuta apenas em `127.0.0.1:8787`. Configure uma integração Sentr
 
 | Estágio | Público | Infraestrutura | Modelo |
 | :--- | :--- | :--- | :--- |
-| **Community** | Desenvolvedores | CLI local via npm/tsx ou Docker | Código gratuito · Apache-2.0 |
+| **Community** | Desenvolvedores | Inbox Sentry + CLI self-hosted via Node.js ou Docker | Código gratuito · Apache-2.0 |
 | **Pro Cloud (planejado)** | Times de engenharia | Serviço hospedado ainda não implementado | Preço não definido |
 | **Enterprise (planejado)** | Organizações | Requisitos e recursos ainda não implementados | Sem oferta comercial |
 
-> Pro Cloud e Enterprise são objetivos de produto, não serviços disponíveis neste momento. Este repositório não usa GitHub Actions nem publica uma imagem no GHCR; execute os testes e construa o container localmente.
+> Pro Cloud e Enterprise são objetivos de produto, não serviços disponíveis neste momento. Este repositório não usa GitHub Actions nem publica imagens no GHCR; execute `npm run verify` e construa o container localmente.
 
 ## Desenvolvimento & Testes
 

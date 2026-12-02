@@ -14,15 +14,15 @@ test('OSS_MODULES exposes the 4 independent HexaFlow modules', () => {
   );
 });
 
-test('buildModularQuickstart emits standalone CLI and CI workflow for single module adoption', () => {
+test('buildModularQuickstart emits local CLI setup without GitHub Actions', () => {
   const singlePii = buildModularQuickstart(['pii-redactor']);
   assert.equal(
     singlePii.cliCommand,
     'npx --yes tsx .hexaflow-cli/cli/hexaflow.ts redact --verify-clean logs/'
   );
-  assert.ok(singlePii.ciWorkflowYaml.includes('HexaFlow PII Redactor Gate'));
-  assert.ok(singlePii.ciWorkflowYaml.includes('repository: vinimartins/hexatriage'));
-  assert.equal(singlePii.ciWorkflowYaml.includes('HexaFlow Boundary Guard'), false);
+  assert.ok(singlePii.localSetupScript.includes('git clone --depth 1'));
+  assert.ok(singlePii.localSetupScript.includes('redact --verify-clean logs/'));
+  assert.doesNotMatch(singlePii.localSetupScript, /actions\/|\.github\/workflows/);
 
   const parsedRules = JSON.parse(singlePii.rulesJson);
   assert.equal(parsedRules.autoMerge, false);
@@ -38,7 +38,8 @@ test('buildModularQuickstart emits standalone CLI and CI workflow for single mod
   assert.ok(allModules.cliCommand.includes('check --only=boundary-guard,dry-audit'));
   assert.ok(allModules.cliCommand.includes('redact --verify-clean logs/'));
   assert.ok(allModules.cliCommand.includes('evidence --input=.hexaflow/pr-evidence.json'));
-  assert.ok(allModules.ciWorkflowYaml.includes('not independently verified'));
+  assert.ok(allModules.localSetupScript.includes('check --only=boundary-guard,dry-audit'));
+  assert.ok(allModules.localSetupScript.includes('evidence --input=.hexaflow/pr-evidence.json'));
 });
 
 test('FEEDBACK_LOOP_BUNDLES converts human review outcomes into versioned Git artifacts', () => {

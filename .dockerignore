@@ -1,6 +1,9 @@
 .git
 .github
+.env*
+.hexaflow
 dist
 node_modules
 coverage
 *.log
+.hexaflow/incidents.jsonl

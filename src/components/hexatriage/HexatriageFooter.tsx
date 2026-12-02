@@ -13,7 +13,7 @@ export function HexatriageFooter() {
               ·
             </span>
             <span className="text-xs text-slate-600 dark:text-slate-400">
-              CLI de verificações heurísticas · em desenvolvimento
+              Inbox Sentry self-hosted · CLI heurística
             </span>
           </div>
 
@@ -46,7 +46,7 @@ export function HexatriageFooter() {
             />
           </p>
           <p className="font-mono text-slate-600 dark:text-slate-400">
-            <GlossaryText text="Sem ingestão, sandbox ou ações Git remotas" />
+            <GlossaryText text="Sem diagnóstico automatizado, sandbox ou ações Git remotas" />
           </p>
         </div>
       </div>

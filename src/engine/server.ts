@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createJsonlIncidentStore } from './incidentStore';
 import {
-  createJsonlIncidentSink,
   createSentryWebhookServer,
   listen,
 } from './sentryWebhookServer';
@@ -19,28 +19,38 @@ export async function startWebhookServer(): Promise<void> {
   if (!clientSecret?.trim()) {
     throw new Error('Defina SENTRY_CLIENT_SECRET com o Client Secret da integração Sentry.');
   }
+  const adminToken = process.env.HEXATRIAGE_ADMIN_TOKEN;
+  if (!adminToken?.trim()) {
+    throw new Error('Defina HEXATRIAGE_ADMIN_TOKEN para proteger a inbox de incidentes.');
+  }
 
-  const host = process.env.HEXAFLOW_HOST ?? '127.0.0.1';
-  const port = readPort(process.env.HEXAFLOW_PORT);
+  const host =
+    process.env.HEXATRIAGE_HOST ?? process.env.HEXAFLOW_HOST ?? '127.0.0.1';
+  const port = readPort(process.env.HEXATRIAGE_PORT ?? process.env.HEXAFLOW_PORT);
   const incidentFile = path.resolve(
-    process.env.HEXAFLOW_INCIDENTS_FILE ?? '.hexaflow/incidents.jsonl'
+    process.env.HEXATRIAGE_INCIDENTS_FILE ??
+      process.env.HEXAFLOW_INCIDENTS_FILE ??
+      '.hexaflow/incidents.jsonl'
   );
+  const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const server = createSentryWebhookServer({
     clientSecret,
-    sink: createJsonlIncidentSink(incidentFile),
+    adminToken,
+    store: createJsonlIncidentStore(incidentFile),
+    webRoot: path.join(appRoot, 'dist'),
   });
 
   await listen(server, port, host);
   console.info(
-    `[hexaflow] Sentry event_alert receiver escutando em http://${host}:${port}/webhooks/sentry`
+    `[hexatriage] Inbox em http://${host}:${port}/app; Sentry em /webhooks/sentry`
   );
-  console.info(`[hexaflow] Incidentes normalizados serão anexados em ${incidentFile}`);
-  console.info('[hexaflow] Exponha o endpoint somente por uma conexão HTTPS autenticada.');
+  console.info(`[hexatriage] Incidentes deduplicados serão gravados em ${incidentFile}`);
+  console.info('[hexatriage] Exponha o endpoint somente por uma conexão HTTPS autenticada.');
 
   const shutdown = () => {
     server.close((error) => {
       if (error) {
-        console.error('[hexaflow] Falha ao encerrar o receiver.');
+        console.error('[hexatriage] Falha ao encerrar o receiver.');
         process.exitCode = 1;
       }
     });
@@ -56,7 +66,7 @@ const isDirectExecution =
 if (isDirectExecution) {
   startWebhookServer().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Falha ao iniciar o receiver.';
-    console.error(`[hexaflow] ${message}`);
+    console.error(`[hexatriage] ${message}`);
     process.exitCode = 1;
   });
 }

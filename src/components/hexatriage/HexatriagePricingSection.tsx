@@ -25,13 +25,13 @@ export function HexatriagePricingSection({
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            <GlossaryText text="O código local é gratuito; serviços hospedados ainda não estão disponíveis." />
+            <GlossaryText text="Inbox e CLI self-hosted gratuitos; serviços hospedados ainda não estão disponíveis." />
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            <GlossaryText text="Hoje, apenas os verificadores locais podem ser executados. Pro Cloud e Enterprise são planos futuros, sem provisionamento ou preço definido." />
+            <GlossaryText text="Hoje, o Community inclui a inbox Sentry e a CLI executadas no seu ambiente. Pro Cloud e Enterprise são planos futuros, sem provisionamento ou preço definido." />
           </p>
           <p className="mt-3 text-sm font-medium text-amber-700 dark:text-amber-300">
-            Somente Community está disponível. Nenhum formulário de contratação ou serviço Cloud está ativo.
+            Somente Community self-hosted está disponível. Nenhum serviço Cloud ou formulário de contratação está ativo.
           </p>
         </div>
 

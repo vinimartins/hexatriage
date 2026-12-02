@@ -10,7 +10,7 @@ import {
 import { GlossaryText, TechTerm } from '../TechTerm';
 
 export function HexagonalDiagramSection() {
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('ast-analyzer');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('sentry');
   const activeNode = getHexagonalNodeById(selectedNodeId);
 
   const inboundNodes = HEXAGONAL_NODES.filter((n) => n.group === 'inbound');
@@ -31,11 +31,12 @@ export function HexagonalDiagramSection() {
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Como uma arquitetura futura poderia separar responsabilidades.
+            O que existe e o que ainda é uma proposta.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            Este mapa é estático: os conectores e componentes exibidos não estão implementados nem conectados. Clique
-            para explorar as responsabilidades propostas para <TechTerm termKey="ports_adapters">Ports &amp; Adapters</TechTerm>.
+            O mapa é ilustrativo: apenas Sentry e a inbox local estão implementados e conectados. Os demais blocos são
+            propostas, não capacidades ativas. Clique para explorar as responsabilidades de{' '}
+            <TechTerm termKey="ports_adapters">Ports &amp; Adapters</TechTerm>.
           </p>
         </div>
 

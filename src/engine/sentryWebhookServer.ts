@@ -1,25 +1,25 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
-import { constants } from 'node:fs';
-import { mkdir, open } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import type { IncidentStore } from './incidentStore';
 import {
-  NormalizedIncident,
   normalizeSentryIssueAlert,
   SentryWebhookError,
 } from './sentryWebhook';
 
-export type IncidentSink = (incident: NormalizedIncident) => Promise<void>;
-
 export interface SentryWebhookServerOptions {
   clientSecret: string;
-  sink: IncidentSink;
+  adminToken: string;
+  store: IncidentStore;
   maxBodyBytes?: number;
+  webRoot?: string;
 }
 
 function respond(
   response: ServerResponse,
   statusCode: number,
-  body: Record<string, unknown>
+  body: object
 ): void {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
@@ -68,17 +68,143 @@ function getRequestPath(request: IncomingMessage): string | undefined {
 
 export function createSentryWebhookServer({
   clientSecret,
-  sink,
+  adminToken,
+  store,
   maxBodyBytes = 1_048_576,
+  webRoot,
 }: SentryWebhookServerOptions): Server {
   if (!clientSecret.trim()) throw new Error('SENTRY_CLIENT_SECRET é obrigatório.');
+  if (adminToken.trim().length < 32) {
+    throw new Error('HEXATRIAGE_ADMIN_TOKEN precisa ter pelo menos 32 caracteres.');
+  }
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1) {
     throw new Error('maxBodyBytes precisa ser um inteiro positivo.');
   }
 
   const server = createServer(async (request, response) => {
     const requestPath = getRequestPath(request);
+    if (requestPath === '/api/healthz' && request.method === 'GET') {
+      try {
+        await store.ready();
+        respond(response, 200, { status: 'ok', service: 'hexatriage' });
+      } catch {
+        respond(response, 503, { status: 'unavailable', service: 'hexatriage' });
+      }
+      return;
+    }
+    if (requestPath?.startsWith('/api/incidents')) {
+      const authorization = request.headers.authorization;
+      const suppliedToken =
+        typeof authorization === 'string' && authorization.startsWith('Bearer ')
+          ? Buffer.from(authorization.slice('Bearer '.length))
+          : Buffer.alloc(0);
+      const expectedToken = Buffer.from(adminToken);
+      if (
+        suppliedToken.length !== expectedToken.length ||
+        !timingSafeEqual(suppliedToken, expectedToken)
+      ) {
+        response.setHeader('www-authenticate', 'Bearer realm="hexatriage"');
+        respond(response, 401, { error: 'Token de acesso inválido ou ausente.' });
+        return;
+      }
+    }
+    if (requestPath === '/api/incidents' && request.method === 'GET') {
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const query = url.searchParams.get('q') ?? '';
+      const rawLimit = url.searchParams.get('limit');
+      const limit = rawLimit === null ? 50 : Number(rawLimit);
+      if (query.length > 120 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        respond(response, 400, { error: 'Parâmetros inválidos: q até 120 caracteres, limit 1–100.' });
+        return;
+      }
+      try {
+        respond(response, 200, await store.list({ query, limit }));
+      } catch {
+        respond(response, 503, { error: 'Não foi possível ler o índice local de incidentes.' });
+      }
+      return;
+    }
+    const incidentMatch = requestPath?.match(/^\/api\/incidents\/([a-f\d]{32})$/i);
+    if (incidentMatch && request.method === 'GET') {
+      try {
+        const incident = await store.get(incidentMatch[1]);
+        if (!incident) {
+          respond(response, 404, { error: 'Incidente não encontrado.' });
+        } else {
+          respond(response, 200, { incident });
+        }
+      } catch {
+        respond(response, 503, { error: 'Não foi possível ler o incidente local.' });
+      }
+      return;
+    }
+    if (requestPath?.startsWith('/api/')) {
+      respond(response, 404, { error: 'Rota de API não encontrada.' });
+      return;
+    }
     if (requestPath !== '/webhooks/sentry') {
+      if (
+        request.method === 'GET' &&
+        webRoot &&
+        (requestPath === '/' || requestPath === '/app' || requestPath === '/app/')
+      ) {
+        try {
+          const html = await readFile(path.join(webRoot, 'index.html'));
+          response.writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-cache',
+            'x-content-type-options': 'nosniff',
+            'referrer-policy': 'no-referrer',
+          });
+          response.end(html);
+        } catch {
+          respond(response, 503, { error: 'Interface não compilada; execute npm run build.' });
+        }
+        return;
+      }
+      if (request.method === 'GET' && webRoot) {
+        try {
+          const decodedPath = decodeURIComponent(requestPath ?? '/');
+          const targetPath = path.resolve(webRoot, `.${decodedPath}`);
+          const rootPath = path.resolve(webRoot);
+          if (!targetPath.startsWith(`${rootPath}${path.sep}`)) {
+            respond(response, 404, { error: 'Recurso não encontrado.' });
+            return;
+          }
+          const fileInfo = await stat(targetPath);
+          if (!fileInfo.isFile()) {
+            respond(response, 404, { error: 'Recurso não encontrado.' });
+            return;
+          }
+          const contentTypes: Record<string, string> = {
+            '.css': 'text/css; charset=utf-8',
+            '.gif': 'image/gif',
+            '.ico': 'image/x-icon',
+            '.jpeg': 'image/jpeg',
+            '.jpg': 'image/jpeg',
+            '.js': 'text/javascript; charset=utf-8',
+            '.json': 'application/json; charset=utf-8',
+            '.png': 'image/png',
+            '.svg': 'image/svg+xml',
+            '.avif': 'image/avif',
+            '.webp': 'image/webp',
+            '.woff': 'font/woff',
+            '.woff2': 'font/woff2',
+          };
+          const content = await readFile(targetPath);
+          response.writeHead(200, {
+            'content-type':
+              contentTypes[path.extname(targetPath)] ?? 'application/octet-stream',
+            'cache-control': 'public, max-age=3600',
+            'x-content-type-options': 'nosniff',
+            'referrer-policy': 'no-referrer',
+          });
+          response.end(content);
+        } catch {
+          respond(response, 404, { error: 'Recurso não encontrado.' });
+        }
+        return;
+      }
       respond(response, 404, { error: 'Rota não encontrada.' });
       return;
     }
@@ -106,9 +232,10 @@ export function createSentryWebhookServer({
         clientSecret,
         resource
       );
-      await sink(incident);
-      respond(response, 202, {
+      const result = await store.accept(incident);
+      respond(response, result.stored ? 202 : 200, {
         accepted: true,
+        duplicate: !result.stored,
         schema: incident.schema,
         source: incident.source,
         sourceEventId: incident.sourceEventId,
@@ -125,28 +252,6 @@ export function createSentryWebhookServer({
   server.headersTimeout = 10_000;
   server.requestTimeout = 15_000;
   return server;
-}
-
-export function createJsonlIncidentSink(filePath: string): IncidentSink {
-  const absolutePath = path.resolve(filePath);
-  let writeQueue = Promise.resolve();
-
-  return (incident) => {
-    const writeOperation = writeQueue.then(async () => {
-      await mkdir(path.dirname(absolutePath), { recursive: true, mode: 0o700 });
-      const flags = constants.O_CREAT | constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW;
-      const file = await open(absolutePath, flags, 0o600);
-      try {
-        await file.chmod(0o600);
-        await file.writeFile(`${JSON.stringify(incident)}\n`, 'utf8');
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-    });
-    writeQueue = writeOperation.catch(() => undefined);
-    return writeOperation;
-  };
 }
 
 export function listen(

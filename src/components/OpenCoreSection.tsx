@@ -20,14 +20,14 @@ const OPEN_SOURCE_ITEMS = [
   'CLI local com verificadores heurísticos de fronteiras e duplicação',
   'Redator heurístico para formatos conhecidos; não é garantia de segurança',
   'Relatório de evidências a partir de dados fornecidos pelo usuário',
-  'Receiver Sentry event_alert experimental; grava campos normalizados em JSONL local',
+  'Inbox Sentry event_alert self-hosted; grava campos normalizados em JSONL local',
   'Análise AST, IA, sandbox e ações Git remotas ainda não implementadas',
 ];
 
 const B2B_ENTERPRISE_ITEMS = [
   'Planos futuros; serviço Cloud e implantação Enterprise não estão disponíveis',
   'Preço, limites e escopo ainda não definidos',
-  'Somente receiver experimental Sentry event_alert; nenhum conector Git',
+  'Somente inbox Sentry event_alert implementada; nenhum conector Git',
   'Não há contrato, SLA ou funcionalidade de compliance disponível',
 ];
 
@@ -53,7 +53,7 @@ export function OpenCoreSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <RevealSection className="max-w-3xl">
           <p className="font-mono text-xs font-medium text-sky-400">
-            CLI Open-Source · status atual
+            Inbox e CLI Open-Source · status atual
           </p>
           <h2
             className="mt-2 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl"
@@ -62,7 +62,7 @@ export function OpenCoreSection() {
             O que está disponível localmente — sem promessas de serviço hospedado.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-300">
-            <GlossaryText text="A CLI roda localmente via npm/tsx ou Docker. Um receiver experimental recebe Sentry event_alert assinados e grava JSONL local. Ollama, BYOK, análise de código, sandboxes e Cloud ainda não foram implementados." />
+            <GlossaryText text="A CLI roda localmente via npm/tsx ou Docker. A inbox self-hosted recebe Sentry event_alert assinados e grava JSONL local. Diagnóstico automatizado, Ollama, BYOK, sandbox e Cloud ainda não foram implementados." />
           </p>
         </RevealSection>
 

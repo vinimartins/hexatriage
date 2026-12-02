@@ -76,7 +76,7 @@ export const INITIAL_ARCH_EXCEPTIONS: ArchitectureException[] = [
 export function buildModularQuickstart(selectedModules: OssModuleId[]): {
   modules: OssModuleId[];
   cliCommand: string;
-  ciWorkflowYaml: string;
+  localSetupScript: string;
   rulesJson: string;
 } {
   const safeModules: OssModuleId[] = Array.from(new Set(selectedModules)).filter((id) =>
@@ -104,53 +104,14 @@ export function buildModularQuickstart(selectedModules: OssModuleId[]): {
     );
   }
   const cliCommand = cliCommands.join(' && ');
-
-  const steps: string[] = [];
-  if (safeModules.length > 0) {
-    steps.push(
-      '      - uses: actions/checkout@v4',
-      '        with:',
-      '          repository: vinimartins/hexatriage',
-      '          path: .hexaflow-cli',
-      '      - uses: actions/setup-node@v4',
-      '        with:',
-      "          node-version: '22'"
-    );
-  }
-  if (safeModules.includes('boundary-guard')) {
-    steps.push(
-      '      - name: HexaFlow Boundary Guard',
-      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts check --only=boundary-guard src/'
-    );
-  }
-  if (safeModules.includes('dry-audit')) {
-    steps.push(
-      '      - name: HexaFlow DRY Audit',
-      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts check --only=dry-audit src/'
-    );
-  }
-  if (safeModules.includes('pii-redactor')) {
-    steps.push(
-      '      - name: HexaFlow PII Redactor Gate',
-      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts redact --verify-clean logs/'
-    );
-  }
-  if (safeModules.includes('pr-evidence')) {
-    steps.push(
-      '      - name: HexaFlow PR Evidence Report (input is user-provided, not independently verified)',
-      '        run: npx --yes tsx .hexaflow-cli/cli/hexaflow.ts evidence --input=.hexaflow/pr-evidence.json'
-    );
-  }
-
-  const ciWorkflowYaml = [
-    'name: HexaFlow OSS Guardrails',
-    'on: [pull_request]',
-    'jobs:',
-    '  governance:',
-    '    runs-on: ubuntu-latest',
-    '    steps:',
-    '      - uses: actions/checkout@v4',
-    ...steps,
+  const localSetupScript = [
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    '# Execute na raiz do repositório que deseja verificar.',
+    'if [ ! -d .hexaflow-cli ]; then',
+    '  git clone --depth 1 https://github.com/vinimartins/hexatriage.git .hexaflow-cli',
+    'fi',
+    cliCommand,
   ].join('\n');
 
   const rulesJson = JSON.stringify(
@@ -184,7 +145,7 @@ export function buildModularQuickstart(selectedModules: OssModuleId[]): {
   return {
     modules: safeModules,
     cliCommand,
-    ciWorkflowYaml,
+    localSetupScript,
     rulesJson,
   };
 }

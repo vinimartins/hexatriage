@@ -114,10 +114,10 @@ export interface OnboardingFormValues {
 export type OnboardingFormErrors = Partial<Record<keyof OnboardingFormValues, string>>;
 
 export const DOCKER_QUICKSTART_COMMAND =
-  'docker build -f docker/Dockerfile -t hexaflow-cli:local . && docker run --rm -v "$PWD":/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/';
+  'docker build -f docker/Dockerfile.app -t hexatriage:local . && docker run --rm -p 127.0.0.1:8787:8787 -e HEXATRIAGE_HOST=0.0.0.0 -e SENTRY_CLIENT_SECRET -e HEXATRIAGE_ADMIN_TOKEN -v hexatriage-data:/data hexatriage:local';
 
 export const INTEGRATIONS_STRIP = [
-  'Sentry event_alert · experimental',
+  'Sentry event_alert · implementado',
   'Datadog · planejado',
   'CloudWatch · planejado',
   'GitHub · sem integração',
@@ -227,10 +227,10 @@ export function getSimulationTabById(id: SimulationTabId): SimulationTab {
 export const HOW_IT_WORKS_PILLARS: HowItWorksPillar[] = [
   {
     number: '1',
-    title: '1. CLI local + receiver Sentry experimental',
+    title: '1. Inbox Sentry + CLI local',
     description:
-      'A CLI executa regras heurísticas de fronteira e duplicação; o redator mascara formatos conhecidos. Um endpoint recebe alertas Sentry event_alert assinados e grava campos normalizados em JSONL.',
-    technicalArtifact: 'CLI heurística · Sentry HMAC · spool JSONL local',
+      'A inbox recebe alertas Sentry assinados, remove duplicatas e mostra os campos normalizados. A CLI oferece verificações heurísticas locais; não há diagnóstico automatizado.',
+    technicalArtifact: 'Sentry HMAC · API protegida por token · JSONL local',
   },
   {
     number: '2',
@@ -252,12 +252,12 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
   {
     id: 'sentry',
     group: 'inbound',
-    label: 'Sentry event_alert · experimental',
-    sublabel: 'Receiver não conectado a este diagrama',
+    label: 'Sentry event_alert',
+    sublabel: 'Implementado · alerta assinado',
     portContract: 'IncidentIntakePort.onSentryAlert()',
     description:
-      'Há um receiver experimental para issue alerts: verifica Sentry-Hook-Signature e persiste campos normalizados localmente. Não aciona análise de código ou reparo.',
-    connectedTo: ['noise-filter', 'ast-analyzer'],
+      'O receiver valida Sentry-Hook-Signature, redige campos conhecidos, deduplica event IDs e persiste alertas normalizados para a inbox. Não aciona análise de código ou reparo.',
+    connectedTo: ['noise-filter'],
   },
   {
     id: 'datadog',
@@ -267,7 +267,7 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'IncidentIntakePort.onMonitorAlert()',
     description:
       'Integração proposta; ainda não há normalização de alertas ou ingestão de traces.',
-    connectedTo: ['noise-filter', 'ast-analyzer'],
+    connectedTo: [],
   },
   {
     id: 'cloudwatch',
@@ -277,7 +277,7 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'IncidentIntakePort.onCloudWatchAlarm()',
     description:
       'Integração proposta; SNS/EventBridge não estão conectados.',
-    connectedTo: ['noise-filter'],
+    connectedTo: [],
   },
   {
     id: 'queues',
@@ -287,27 +287,27 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'SupportTicketPort.normalize()',
     description:
       'Integração proposta; conectores Zendesk, Jira e Linear não estão implementados.',
-    connectedTo: ['noise-filter'],
+    connectedTo: [],
   },
   {
     id: 'noise-filter',
     group: 'core',
-    label: 'Noise Filter',
-    sublabel: 'Componente ilustrativo',
-    portContract: 'Core Domain · Deduplication & PII Masking',
+    label: 'Inbox de incidentes',
+    sublabel: 'Implementada · JSONL local',
+    portContract: 'Sentry HMAC · IncidentStore',
     description:
-      'O redator CLI usa padrões heurísticos em formatos conhecidos; não agrupa incidentes nem garante sanitização completa. O receiver não se conecta a este componente.',
-    connectedTo: ['sentry', 'datadog', 'cloudwatch', 'queues', 'ast-analyzer'],
+      'Armazena eventos normalizados, deduplica pelo event ID e aplica redação heurística. Não diagnostica causa raiz nem encaminha eventos para o analisador AST.',
+    connectedTo: ['sentry'],
   },
   {
     id: 'ast-analyzer',
     group: 'core',
     label: 'AST Analyzer',
-    sublabel: 'Componente ilustrativo',
+    sublabel: 'Planejado · não implementado',
     portContract: 'Core Domain · Root-Cause & DRY Guard',
     description:
       'Os verificadores atuais usam heurísticas de texto; não constroem AST, grafo de dependências ou Blast Radius.',
-    connectedTo: ['sentry', 'datadog', 'noise-filter', 'sandbox-validator', 'git-pr'],
+    connectedTo: [],
   },
   {
     id: 'sandbox-validator',
@@ -317,7 +317,7 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'Core Domain · Ephemeral Test Runner',
     description:
       'Sandbox e execução de testes por incidente ainda não foram implementados.',
-    connectedTo: ['ast-analyzer', 'git-pr', 'slack'],
+    connectedTo: [],
   },
   {
     id: 'git-pr',
@@ -327,7 +327,7 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'PullRequestGatewayPort.openValidatedPr()',
     description:
       'Abertura de PR e controle de auto-merge ainda não estão implementados; pr-evidence apenas formata JSON fornecido.',
-    connectedTo: ['ast-analyzer', 'sandbox-validator'],
+    connectedTo: [],
   },
   {
     id: 'slack',
@@ -337,7 +337,7 @@ export const HEXAGONAL_NODES: HexagonalNodeSpec[] = [
     portContract: 'TeamNotificationPort.notifyPrReady()',
     description:
       'Integração proposta; o produto não envia notificações nem cria links de Pull Request.',
-    connectedTo: ['sandbox-validator'],
+    connectedTo: [],
   },
 ];
 
@@ -426,16 +426,16 @@ export const SECURITY_PRINCIPLES: SecurityPrinciple[] = [
     kicker: 'Transparência Total',
     title: 'CLI e verificadores auditáveis',
     description:
-      'O código disponível pode ser inspecionado. Há um receiver Sentry experimental; análise e reparo automatizados ainda não estão implementados.',
+      'O código disponível pode ser inspecionado. Há uma inbox Sentry self-hosted; análise e reparo automatizados ainda não estão implementados.',
     guarantee: 'Apache-2.0 · escopo atual descrito no README',
   },
   {
     id: 'byok-ollama',
     kicker: 'Soberania de IA',
-    title: 'Sem chamada de modelo no CLI',
+    title: 'Sem integração de IA',
     description:
-      'Os comandos CLI atuais não enviam arquivos a um modelo. Ollama, BYOK e análise assistida por IA ainda não foram implementados.',
-    guarantee: 'Execução local · sem integração de IA',
+      'Nem a API da inbox nem os comandos CLI enviam incidentes ou arquivos a modelos. Ollama, BYOK e análise assistida por IA ainda não foram implementados.',
+    guarantee: 'Execução self-hosted · sem chamadas de modelo',
   },
   {
     id: 'human-in-the-loop',
@@ -451,7 +451,7 @@ export const SECURITY_PRINCIPLES: SecurityPrinciple[] = [
     title: 'Payload minimizado e retenção local',
     description:
       'O receiver remove campos brutos não usados, aplica redação heurística e grava eventos em JSONL local. Defina retenção e acesso; a redação não garante remoção completa de dados sensíveis.',
-    guarantee: 'Sem deduplicação/replay protection ou garantia de compliance',
+    guarantee: 'Sem proteção temporal contra replay ou garantia de compliance',
   },
 ];
 
@@ -463,13 +463,14 @@ export const HEXATRIAGE_TIERS: PricingTier[] = [
     period: 'código open-source',
     audience: 'Para desenvolvedores e projetos individuais',
     description:
-      'Execute os verificadores CLI locais e, separadamente, experimente o receiver Sentry. Análise AST, IA e abertura de PRs não estão disponíveis.',
+      'Rode a inbox Sentry e os verificadores CLI no seu próprio ambiente. Diagnóstico automatizado, IA e abertura de PRs não estão disponíveis.',
     features: [
       'CLI para boundary-guard e dry-audit heurísticos',
-      'Receiver experimental Sentry event_alert via npm run start:webhook',
-      'Redação heurística de formatos sensíveis conhecidos',
+      'Inbox para Sentry event_alert com validação HMAC',
+      'API protegida por token e persistência JSONL local',
+      'Redação heurística e deduplicação por event ID',
       'Relatório a partir de evidências JSON fornecidas pelo usuário',
-      'CLI em Docker · receiver Node local · sem serviço hospedado',
+      'Docker self-hosted · sem serviço hospedado',
     ],
     ctaLabel: 'Ver quickstart local',
   },
@@ -526,7 +527,7 @@ export const HEXATRIAGE_FAQS: HexatriageFaqItem[] = [
     category: 'Self-Hosted vs. Cloud',
     question: 'O que está disponível no Community e no Pro Cloud?',
     answer:
-      'O Community corresponde ao código open-source e à CLI local descritos no quickstart. Pro Cloud é apenas um plano futuro: não existe serviço hospedado, fila de webhooks ou sandbox gerenciado.',
+      'O Community corresponde à inbox Sentry self-hosted e à CLI descritas no quickstart. Pro Cloud é apenas um plano futuro: não existe serviço hospedado, fila gerenciada de webhooks ou sandbox gerenciado.',
     detailNote: 'Não há preços, limites ou provisionamento Cloud disponíveis neste protótipo.',
   },
   {

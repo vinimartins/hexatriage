@@ -1,6 +1,7 @@
 import { Activity, GitBranch, ShieldCheck } from 'lucide-react';
 import { HOW_IT_WORKS_PILLARS } from '../../utils/hexatriageLogic';
 import { GlossaryText } from '../TechTerm';
+import showcaseBanner from '../../assets/images/hexatriage_showcase_banner_1795909657739.jpg';
 
 const PILLAR_ICONS = [Activity, GitBranch, ShieldCheck];
 
@@ -13,7 +14,7 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-3xl">
           <p className="font-mono text-xs font-medium text-cyan-700 dark:text-[#06B6D4]">
-            <GlossaryText text="01. CLI local · verificadores disponíveis" />
+            <GlossaryText text="01. Inbox Sentry self-hosted" />
           </p>
           <h2
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
@@ -22,7 +23,7 @@ export function HowItWorksSection() {
             <GlossaryText text="O que este repositório executa hoje." />
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            <GlossaryText text="A CLI opera sobre arquivos locais com regras heurísticas. Há um receiver experimental para Sentry event_alert; análise AST, modelo de IA, sandbox e fluxo de Pull Request ainda não existem." />
+            <GlossaryText text="O receiver verifica alertas Sentry, minimiza e deduplica dados e os apresenta na inbox local. Análise AST, diagnóstico de causa raiz, IA, sandbox e fluxo de Pull Request ainda não existem." />
           </p>
         </div>
 
@@ -63,12 +64,12 @@ export function HowItWorksSection() {
         {/* Product Showcase Visual */}
         <div className="mt-10 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1524] shadow-sm dark:shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] px-5 py-3 font-mono text-xs text-slate-700 dark:text-slate-300">
-            <span>Exemplo visual · Pipeline não conectado</span>
-            <span className="text-amber-700 dark:text-amber-300">Sem PR ou testes reais</span>
+            <span>Ilustração conceitual · fora do fluxo da inbox</span>
+            <span className="text-amber-700 dark:text-amber-300">Sem PR ou testes de incidente</span>
           </div>
           <div className="relative aspect-[16/9] w-full bg-gradient-to-br from-[#0B0F19] via-[#151D30] to-[#0B0F19]">
             <img
-              src="/src/assets/images/hexatriage_showcase_banner_1795909657739.jpg"
+              src={showcaseBanner}
               alt="Ilustração de demonstração do conceito Hexatriage; não representa execução real de incidentes, sandbox ou Pull Requests"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"

@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { createJsonlIncidentStore, IncidentStore } from './incidentStore';
 import {
-  createJsonlIncidentSink,
   createSentryWebhookServer,
   listen,
 } from './sentryWebhookServer';
@@ -15,6 +15,7 @@ import {
 } from './sentryWebhook';
 
 const CLIENT_SECRET = 'sentry-client-secret-for-tests';
+const ADMIN_TOKEN = 'a-long-admin-token-for-hexatriage-tests';
 
 function buildPayload() {
   return {
@@ -64,13 +65,16 @@ function sign(rawBody: Buffer): string {
 }
 
 async function startTestServer(
-  sink: Parameters<typeof createSentryWebhookServer>[0]['sink'],
-  maxBodyBytes?: number
+  store: IncidentStore,
+  maxBodyBytes?: number,
+  webRoot?: string
 ) {
   const server = createSentryWebhookServer({
     clientSecret: CLIENT_SECRET,
-    sink,
+    adminToken: ADMIN_TOKEN,
+    store,
     ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
+    ...(webRoot === undefined ? {} : { webRoot }),
   });
   await listen(server, 0, '127.0.0.1');
   const address = server.address();
@@ -84,7 +88,7 @@ async function startTestServer(
 test('Sentry issue alerts are verified, minimized, redacted, then persisted', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'hexaflow-sentry-test-'));
   const incidentPath = path.join(directory, 'incidents.jsonl');
-  const { server, url } = await startTestServer(createJsonlIncidentSink(incidentPath));
+  const { server, url } = await startTestServer(createJsonlIncidentStore(incidentPath));
   try {
     const rawBody = Buffer.from(JSON.stringify(buildPayload()));
     const response = await fetch(url, {
@@ -100,12 +104,50 @@ test('Sentry issue alerts are verified, minimized, redacted, then persisted', as
     assert.equal(response.status, 202);
     assert.deepEqual(await response.json(), {
       accepted: true,
+      duplicate: false,
       schema: 'hexaflow/incident/v1',
       source: 'sentry',
       sourceEventId: '0123456789abcdef0123456789abcdef',
     });
 
+    const health = await fetch(url.replace('/webhooks/sentry', '/api/healthz'));
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { status: 'ok', service: 'hexatriage' });
+
+    const inboxUrl = `${url.replace('/webhooks/sentry', '/api/incidents')}?q=payments&limit=10`;
+    const unauthorizedInbox = await fetch(inboxUrl);
+    assert.equal(unauthorizedInbox.status, 401);
+
+    const inbox = await fetch(inboxUrl, {
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+    });
+    assert.equal(inbox.status, 200);
+    const inboxResult = (await inbox.json()) as {
+      total: number;
+      items: Array<{ sourceEventId: string }>;
+    };
+    assert.equal(inboxResult.total, 1);
+    assert.equal(inboxResult.items[0].sourceEventId, '0123456789abcdef0123456789abcdef');
+    const detail = await fetch(
+      `${url.replace('/webhooks/sentry', '/api/incidents')}/0123456789abcdef0123456789abcdef`,
+      { headers: { authorization: `Bearer ${ADMIN_TOKEN}` } }
+    );
+    assert.equal(detail.status, 200);
+
+    const duplicate = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sentry-hook-resource': 'event_alert',
+        'sentry-hook-signature': sign(rawBody),
+      },
+      body: rawBody,
+    });
+    assert.equal(duplicate.status, 200);
+    assert.equal((await duplicate.json()).duplicate, true);
+
     const stored = await fs.readFile(incidentPath, 'utf8');
+    assert.equal(stored.trim().split('\n').length, 1);
     const incident = JSON.parse(stored.trim());
     assert.equal(incident.source, 'sentry');
     assert.equal(incident.issueId, '42');
@@ -130,9 +172,16 @@ test('Sentry issue alerts are verified, minimized, redacted, then persisted', as
 
 test('Sentry receiver rejects invalid signatures and unsupported resources without persisting', async () => {
   let sinkCalls = 0;
-  const { server, url } = await startTestServer(async () => {
-    sinkCalls += 1;
-  });
+  const store: IncidentStore = {
+    accept: async () => {
+      sinkCalls += 1;
+      return { stored: true };
+    },
+    ready: async () => undefined,
+    list: async ({ limit = 50 } = {}) => ({ items: [], total: 0, limit }),
+    get: async () => undefined,
+  };
+  const { server, url } = await startTestServer(store);
   try {
     const rawBody = Buffer.from(JSON.stringify(buildPayload()));
     const invalidSignatureResponse = await fetch(url, {
@@ -167,8 +216,14 @@ test('Sentry receiver rejects invalid signatures and unsupported resources witho
 test('Sentry receiver enforces content type and raw-body size limit', async () => {
   let sinkCalls = 0;
   const { server, url } = await startTestServer(
-    async () => {
-      sinkCalls += 1;
+    {
+      accept: async () => {
+        sinkCalls += 1;
+        return { stored: true };
+      },
+      ready: async () => undefined,
+      list: async ({ limit = 50 } = {}) => ({ items: [], total: 0, limit }),
+      get: async () => undefined,
     },
     128
   );
@@ -196,6 +251,67 @@ test('Sentry receiver enforces content type and raw-body size limit', async () =
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve()))
     );
+  }
+});
+
+test('JSONL store deduplicates event IDs across restarts and exposes incident details', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'hexatriage-store-test-'));
+  const incidentPath = path.join(directory, 'incidents.jsonl');
+  try {
+    const rawBody = Buffer.from(JSON.stringify(buildPayload()));
+    const incident = await normalizeSentryIssueAlert(
+      rawBody,
+      sign(rawBody),
+      CLIENT_SECRET,
+      'event_alert'
+    );
+
+    const firstStore = createJsonlIncidentStore(incidentPath);
+    assert.deepEqual(await firstStore.accept(incident), { stored: true });
+
+    const restartedStore = createJsonlIncidentStore(incidentPath);
+    assert.deepEqual(await restartedStore.accept(incident), { stored: false });
+    assert.equal(
+      (await restartedStore.list({ query: 'payments', limit: 10 })).total,
+      1
+    );
+    assert.deepEqual(await restartedStore.get(incident.sourceEventId), incident);
+    assert.equal((await fs.readFile(incidentPath, 'utf8')).trim().split('\n').length, 1);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('web server serves the inbox and built assets without allowing path traversal', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'hexatriage-web-test-'));
+  const webRoot = path.join(directory, 'dist');
+  await fs.mkdir(path.join(webRoot, 'assets'), { recursive: true });
+  await fs.writeFile(path.join(webRoot, 'index.html'), '<!doctype html><title>HexaTriage</title>');
+  await fs.writeFile(path.join(webRoot, 'assets', 'app.js'), 'globalThis.appLoaded = true;');
+  const { server, url } = await startTestServer(
+    createJsonlIncidentStore(path.join(directory, 'incidents.jsonl')),
+    undefined,
+    webRoot
+  );
+  try {
+    const app = await fetch(url.replace('/webhooks/sentry', '/app'));
+    assert.equal(app.status, 200);
+    assert.match(await app.text(), /HexaTriage/);
+
+    const asset = await fetch(url.replace('/webhooks/sentry', '/assets/app.js'));
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get('content-type') ?? '', /javascript/);
+    assert.equal(await asset.text(), 'globalThis.appLoaded = true;');
+
+    const traversal = await fetch(
+      url.replace('/webhooks/sentry', '/%2e%2e/incidents.jsonl')
+    );
+    assert.equal(traversal.status, 404);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
+    await fs.rm(directory, { recursive: true, force: true });
   }
 });
 

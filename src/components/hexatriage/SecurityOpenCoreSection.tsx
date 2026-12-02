@@ -19,12 +19,12 @@ export function SecurityOpenCoreSection() {
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Saiba o que o CLI faz — e o que ainda não protege.
+            Saiba o que a inbox e a CLI fazem — e o que ainda não protegem.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            Os comandos CLI são locais; o receiver experimental grava alertas Sentry normalizados em disco. As
-            heurísticas não substituem revisão de segurança, e análise de repositório ou integração de Pull Request
-            ainda não estão disponíveis.
+            A CLI roda verificações heurísticas locais; a inbox Sentry grava alertas normalizados em disco. As
+            heurísticas não substituem revisão de segurança; diagnóstico automatizado, análise AST, sandbox e
+            integração Git/PR ainda não estão disponíveis.
           </p>
         </div>
 

@@ -29,12 +29,12 @@ export function HexatriageOnboardingSection() {
             className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl"
             style={{ textWrap: 'balance' }}
           >
-            Execute os verificadores no seu repositório.
+            Rode sua inbox privada de incidentes.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            O comando abaixo constrói a imagem local e roda apenas <code>boundary-guard</code> e{' '}
-            <code>dry-audit</code> sobre <code>src/</code>. Ele não envia dados para HexaFlow, não cria workspace e
-            não conecta observabilidade ou Git.
+            Antes, exporte o Client Secret do Sentry e gere o token com{' '}
+            <code>export HEXATRIAGE_ADMIN_TOKEN="$(openssl rand -hex 32)"</code>. O comando abaixo constrói e inicia
+            a inbox self-hosted.
           </p>
         </div>
 
@@ -68,11 +68,11 @@ export function HexatriageOnboardingSection() {
               <code>{DOCKER_QUICKSTART_COMMAND}</code>
             </pre>
             <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Requer Docker. Este comando constrói a imagem e verifica o diretório <code>src/</code> do clone HexaFlow.
-              Para inspecionar outro projeto, construa a imagem aqui e, depois, rode o comando abaixo na raiz do projeto-alvo:
+              Requer Docker e as variáveis <code>SENTRY_CLIENT_SECRET</code> e{' '}
+              <code>HEXATRIAGE_ADMIN_TOKEN</code> exportadas. O serviço escuta apenas no loopback do host:
             </p>
             <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3 font-mono text-[11px] leading-5 text-cyan-800 dark:text-cyan-200 whitespace-pre-wrap break-all">
-              <code>docker run --rm -v &quot;$PWD&quot;:/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/</code>
+              <code>http://127.0.0.1:8787/app</code>
             </pre>
           </article>
 
@@ -81,16 +81,16 @@ export function HexatriageOnboardingSection() {
               Escopo disponível
             </p>
             <h3 className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">
-              Ferramentas locais, ainda experimentais.
+              MVP funcional · escopo limitado.
             </h3>
             <ul className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              <li>• <code>check</code>: regras heurísticas para fronteiras e padrões DRY.</li>
-              <li>• <code>redact</code>: mascaramento heurístico de formatos conhecidos.</li>
-              <li>• <code>evidence</code>: formatação de JSON fornecido pelo usuário, sem verificação das alegações.</li>
+              <li>• Inbox Sentry: assinatura validada, redação heurística e deduplicação por event ID.</li>
+              <li>• API local protegida por token e persistência JSONL em volume Docker.</li>
+              <li>• CLI adicional: <code>check</code>, <code>redact</code> e <code>evidence</code>.</li>
             </ul>
             <p className="mt-4 rounded-md border border-amber-300/60 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
-              Redação limpa não garante ausência de dados sensíveis. Revise os resultados antes de compartilhar
-              arquivos ou logs.
+              A inbox não diagnostica causas raiz, não gera patches e não abre PRs. Não a exponha sem TLS e
+              controles de rede.
             </p>
             <a
               href="https://github.com/vinimartins/hexatriage"

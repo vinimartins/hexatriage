@@ -17,9 +17,9 @@ export const HERO_CLI_PRESETS: Record<HeroCliMode, HeroCliPreset> = {
   docker: {
     mode: 'docker',
     label: 'docker run',
-    runtimeNote: 'Imagem local dos módulos CLI · build antes do uso',
+    runtimeNote: 'Inbox self-hosted Sentry · imagem local',
     command:
-      'docker build -f docker/Dockerfile -t hexaflow-cli:local . && docker run --rm -v "$PWD":/repo -w /repo hexaflow-cli:local check --only=boundary-guard,dry-audit src/',
+      'docker build -f docker/Dockerfile.app -t hexatriage:local . && docker run --rm -p 127.0.0.1:8787:8787 -e HEXATRIAGE_HOST=0.0.0.0 -e SENTRY_CLIENT_SECRET -e HEXATRIAGE_ADMIN_TOKEN -v hexatriage-data:/data hexatriage:local',
   },
 };
 
@@ -27,10 +27,10 @@ export function getHeroCliPreset(mode: HeroCliMode): HeroCliPreset {
   return HERO_CLI_PRESETS[mode] ?? HERO_CLI_PRESETS.npx;
 }
 
-export const README_STATUS_SNIPPET = `# HexaFlow — verificadores locais de arquitetura e dados
+export const README_STATUS_SNIPPET = `# HexaTriage — inbox self-hosted para incidentes Sentry
 
-> Estado da entrega: este repositório contém verificadores CLI locais experimentais e um receiver Sentry event_alert. Análise AST, integração de modelos, sandbox de correção e criação de Pull Requests ainda não estão implementados.
+> Estado da entrega: inbox Sentry self-hosted funcional, com assinatura validada, redação heurística, deduplicação, persistência JSONL e interface local protegida por token.
 
-HexaFlow é um projeto open-source em desenvolvimento para ferramentas de engenharia. A CLI executa verificações heurísticas sobre arquivos locais, mascara alguns formatos conhecidos e formata relatórios com dados fornecidos pelo usuário. O receiver valida a assinatura do corpo Sentry bruto, normaliza campos selecionados e persiste JSONL local.
+O receiver processa alertas Sentry event_alert. A CLI oferece verificadores heurísticos de arquitetura e dados sensíveis.
 
-O receiver não diagnostica incidentes nem aciona código, modelos, sandbox ou Pull Requests. Os comandos CLI não chamam modelos nem enviam os arquivos analisados a um serviço HexaFlow.`;
+Diagnóstico de causa raiz, análise AST, modelos, sandbox, patches e Pull Requests ainda não estão implementados.`;

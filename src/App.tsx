@@ -10,9 +10,14 @@ import { HexatriageOnboardingSection } from './components/hexatriage/HexatriageO
 import { HexatriagePricingSection } from './components/hexatriage/HexatriagePricingSection';
 import { HowItWorksSection } from './components/hexatriage/HowItWorksSection';
 import { SecurityOpenCoreSection } from './components/hexatriage/SecurityOpenCoreSection';
+import { IncidentInbox } from './components/IncidentInbox';
 
 export default function App() {
   const { preference, resolvedTheme, toggleTheme } = useThemePreference();
+  if (window.location.pathname === '/app' || window.location.pathname === '/app/') {
+    return <IncidentInbox />;
+  }
+
   const navigateToQuickstart = () => {
     const target = document.getElementById('onboarding');
     if (target) {

@@ -937,7 +937,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Processamento Assíncrono',
     summary:
       'Processos ou funções distribuídas que escutam filas e webhooks em segundo plano para processar eventos sem travar a API principal.',
-    impact: 'Há um receiver experimental para Sentry event_alert; demais conectores e o fluxo de diagnóstico não existem.',
+    impact: 'A inbox Sentry event_alert está disponível; demais conectores e o fluxo de diagnóstico não existem.',
   },
   open_core: {
     key: 'open_core',
@@ -945,7 +945,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Modelo Open-Source',
     summary:
       'Modelo em que o motor principal é 100% código aberto (auditoria livre no GitHub), enquanto recursos gerenciados em nuvem e governança corporativa são opcionais.',
-    impact: 'Este repositório disponibiliza CLI open-source e um receiver experimental, mas não o motor de diagnóstico ou reparo.',
+    impact: 'Este repositório disponibiliza CLI open-source e inbox Sentry, mas não o motor de diagnóstico ou reparo.',
   },
   self_hosted: {
     key: 'self_hosted',
@@ -969,7 +969,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Integração em Tempo Real',
     summary:
       'Chamada HTTP automática disparada por serviços como Sentry, Stripe ou Datadog no instante exato em que ocorre um erro ou evento.',
-    impact: 'O receiver aceita apenas Sentry event_alert experimental; ele não inicia análise de repositório ou reparo.',
+    impact: 'A inbox aceita apenas Sentry event_alert; ela não inicia análise de repositório ou reparo.',
   },
   byok: {
     key: 'byok',
@@ -1017,7 +1017,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Segurança de Webhooks',
     summary:
       'Assinatura criptográfica gerada com chave secreta compartilhada para autenticar que o webhook realmente veio de uma origem confiável.',
-    impact: 'Verificação HMAC-SHA256 do Sentry Hook está implementada experimentalmente; outros webhooks não estão.',
+    impact: 'Verificação HMAC-SHA256 está implementada para Sentry event_alert; outros webhooks não estão.',
   },
   backoff: {
     key: 'backoff',
@@ -1081,7 +1081,7 @@ export const TECHNICAL_GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     category: 'Monitoramento em Produção',
     summary:
       'Conjunto de sinais emitidos pelo sistema em produção (erros no Sentry, latência p99 no Datadog, alarmes no CloudWatch e breadcrumbs) para entender falhas.',
-    impact: 'Há apenas um receiver experimental Sentry event_alert; outros conectores de observabilidade não estão implementados.',
+    impact: 'Há apenas a inbox Sentry event_alert; outros conectores de observabilidade não estão implementados.',
   },
   rollback: {
     key: 'rollback',

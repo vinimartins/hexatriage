@@ -1,9 +1,12 @@
 {
-  "name": "hexaflow",
+  "name": "hexatriage",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
@@ -11,7 +14,9 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts cli/*.test.ts",
-    "start:webhook": "tsx src/engine/server.ts"
+    "start": "tsx src/engine/server.ts",
+    "start:webhook": "tsx src/engine/server.ts",
+    "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
