@@ -140,6 +140,8 @@ Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não s
 - `src/core/domain/`: regras puras da triagem ITIL (etapas, transições, política de evidência de PR e montagem de diff). Não importa frameworks nem SDKs.
 - `src/core/ports/`: contratos que o domínio usa (ticket, repositório, pull request, modelo de linguagem). Os adapters concretos ficam fora de `src/core/`.
 - `src/core/examples/`: exemplos antes/depois de DRY e Clean Code e cenários de regras, usados como fixtures.
+- `src/adapters/mcp/`: cliente MCP genérico que lê chamados de qualquer conector (stdio) e a verificação de conector (`npm run conector:check`).
+- `connectors/`: conectores de referência. Guia para conectar um sistema: `docs/conectores.md`.
 - `src/engine/`, `src/oss/` e `cli/`: receiver Sentry, inbox e CLI de verificações heurísticas.
 
 A landing page antiga foi removida da branch principal. O código está preservado na tag `legacy/landing-2026`, e o histórico de reaproveitamento está em `docs/legado-reaproveitamento.md`.
