@@ -1,3 +1,4 @@
+// Cenários de regras de arquitetura e DRY (fixtures para testes e documentação).
 export type HookScenarioId = 'clean' | 'violation';
 
 export interface GitHookRule {

@@ -17,7 +17,7 @@ import {
   toggleAccordionId,
   validateOnboardingForm,
 } from './hexatriageLogic';
-import { TECHNICAL_GLOSSARY, tokenizeGlossaryText } from './pipelineLogic';
+import { TECHNICAL_GLOSSARY, tokenizeGlossaryText } from './glossary';
 
 test('demo exposes 3 static incident lifecycle fixtures without claiming a real PR', () => {
   assert.equal(SIMULATION_TABS.length, 3);

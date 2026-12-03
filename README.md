@@ -1,6 +1,6 @@
 # HexaTriage — inbox self-hosted para incidentes Sentry
 
-> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local (JSONL) ou D1 e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. As telas de pipeline são demonstrações estáticas, não incidentes ou PRs reais.
+> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local (JSONL) ou D1 e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. A landing antiga foi removida desta branch (ver tag `legacy/landing-2026`); o domínio de triagem ITIL ainda não está ligado a PRs reais.
 
 O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI continua oferecendo verificações heurísticas locais. O produto ainda não diagnostica a causa raiz, analisa o repositório, gera patches ou abre Pull Requests.
 
@@ -134,6 +134,15 @@ Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não s
 | **Enterprise (planejado)** | Organizações | Requisitos e recursos ainda não implementados | Sem oferta comercial |
 
 > Pro Cloud e Enterprise são objetivos de produto, não serviços disponíveis neste momento. Este repositório não usa GitHub Actions nem publica imagens no GHCR; execute `npm run verify` e construa o container localmente.
+
+## Arquitetura do código
+
+- `src/core/domain/`: regras puras da triagem ITIL (etapas, transições, política de evidência de PR e montagem de diff). Não importa frameworks nem SDKs.
+- `src/core/ports/`: contratos que o domínio usa (ticket, repositório, pull request, modelo de linguagem). Os adapters concretos ficam fora de `src/core/`.
+- `src/core/examples/`: exemplos antes/depois de DRY e Clean Code e cenários de regras, usados como fixtures.
+- `src/engine/`, `src/oss/` e `cli/`: receiver Sentry, inbox e CLI de verificações heurísticas.
+
+A landing page antiga foi removida da branch principal. O código está preservado na tag `legacy/landing-2026`, e o histórico de reaproveitamento está em `docs/legado-reaproveitamento.md`.
 
 ## Desenvolvimento & Testes
 

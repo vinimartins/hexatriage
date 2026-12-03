@@ -15,7 +15,7 @@ import {
   GlossaryTermKey,
   TECHNICAL_GLOSSARY,
   tokenizeGlossaryText,
-} from '../utils/pipelineLogic';
+} from '../utils/glossary';
 
 interface TriggerRect {
   top: number;

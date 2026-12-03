@@ -1,58 +1,42 @@
-# Avaliação do legado: o que reaproveitar
+# Avaliação do legado: o que foi reaproveitado
 
-Este documento avalia o código da landing page antiga (componentes e utilitários sem uso a partir da inbox atual) para a nova direção do HexaTriage: uma ferramenta open source que auxilia a **triagem ITIL** de chamados e devolve um **Pull Request** com solução aplicando **DRY**, **Clean Code** e **Arquitetura Hexagonal**.
+Este documento registra o que foi reaproveitado do código da landing page antiga para a nova direção do HexaTriage: uma ferramenta open source que auxilia a **triagem ITIL** de chamados e devolve um **Pull Request** com solução aplicando **DRY**, **Clean Code** e **Arquitetura Hexagonal**.
 
-Nenhum arquivo foi removido. O legado continua no repositório até que cada item seja decidido.
+O código antigo completo está preservado na tag `legacy/landing-2026`, que aponta para o commit `af69157`.
 
 ## Diagnóstico geral
 
-- O legado não tem implementação de triagem ITIL. Os conceitos ITIL aparecem como **texto de marketing** (FAQ, descrições de etapas) e como **dados fictícios** (PRs de exemplo, telemetria com valores fixos).
-- O valor real está em três lugares: o modelo de etapas do pipeline (`pipelineLogic.ts`), a visualização de PR (`prSimulatorLogic.ts`) e os exemplos de transformação de código (`CODE_TRANSFORMATIONS`).
-- Os dados de demonstração não devem ser reaproveitados como fatos. O próprio README já diz que as telas de pipeline são demonstrações estáticas.
+- O legado não tinha implementação de triagem ITIL. Os conceitos ITIL apareciam como texto de marketing e como dados fictícios.
+- O valor real estava no modelo de etapas do pipeline, na visão de diff de PR e nos exemplos de transformação de código.
+- Dados de demonstração (PRs de exemplo, telemetria com valores fixos, status simulado) não foram reaproveitados como fatos.
 
-## Reaproveitamento alto
+## O que foi reaproveitado
 
-| Arquivo | O que tem | Uso na nova direção |
+| Origem (tag `legacy/landing-2026`) | Destino atual | Como foi usado |
 | :--- | :--- | :--- |
-| `src/utils/pipelineLogic.ts` (`ITIL_STAGES`, `ItilTier`) | Etapas N1 Triagem, N2 RCA & DRY, N3 Sandbox e PR, com entrada, saída e guardrail por etapa | Base do modelo de domínio do fluxo de triagem. Deve migrar para `src/core/domain/` com portas explícitas |
-| `src/utils/pipelineLogic.ts` (`CODE_TRANSFORMATIONS`) | Pares antes/depois por nível (N1, N2, N3) | Fixtures de teste para o gerador de patch e exemplos de DRY e Clean Code |
-| `src/utils/pipelineLogic.ts` (`validateDiagnosticForm`) | Validação pura de formulário | Validação de entrada de chamado, se houver formulário de intake |
-| `src/utils/prSimulatorLogic.ts` (`buildSplitDiffRows`, `PrDiffLine`, `PrSplitRow`) | Construção de diff em visão dividida e unificada | Renderização do PR gerado. Os tipos são reutilizáveis; os dados `PR_DIFF_FILES` e `PR_CHECKS` são fictícios |
-| `src/components/PipelineWorkflowSection.tsx`, `PipelineSimulator.tsx` | Visualização de etapas e logs do pipeline | Inspiração para a tela de acompanhamento de triagem. Reescrever sobre o modelo real |
-| `src/utils/gitHooksLogic.ts` | Cenários "limpo" e "violação" com regras e resumo de resultados | Casos de teste para as regras de arquitetura (boundary guard) e DRY |
-| `src/components/Toast.tsx` | Componente de notificação genérico | UI reutilizável na inbox |
-| `src/components/RevealSection.tsx` | Animação de revelação ao rolar | Baixa prioridade, mas genérico |
+| `src/utils/pipelineLogic.ts` (`ITIL_STAGES`, `ItilTier`) | `src/core/domain/itilTriage.ts` | Etapas N1, N2, N3 e PR, com a nova máquina de transição (`transitionTriage`) e limite de falhas antes de escalar para humano |
+| `src/utils/pipelineLogic.ts` (`CODE_TRANSFORMATIONS`) | `src/core/examples/codeTransformations.ts` | Pares antes/depois por nível, como fixtures e exemplos |
+| `src/utils/prSimulatorLogic.ts` (`buildSplitDiffRows`, tipos de diff) | `src/core/domain/diffView.ts` | Montagem da visão lado a lado do diff, sem dependência de React |
+| `src/utils/gitHooksLogic.ts` | `src/core/examples/gitHooksRules.ts` | Cenários "limpo" e "violação" de regras de arquitetura, como fixtures |
+| `src/utils/pipelineLogic.ts` (glossário) | `src/utils/glossary.ts` | Glossário técnico dos tooltips da interface, que o app ativo continua usando |
 
-## Reaproveitamento médio (com adaptação)
+Novos, sem equivalente no legado:
 
-| Arquivo | O que tem | Observação |
-| :--- | :--- | :--- |
-| `src/utils/githubStarsLogic.ts` | Normalização de slug `owner/repo`, URLs da API, parse de payload | Útil para um conector de repositório GitHub. Remover o vínculo com a landing |
-| `src/utils/leadSubmission.ts` | `buildDiagnosticPayload`, `formatDiagnosticBriefingText` | Formatação de briefing é reaproveitável. Envio por e-mail e WhatsApp é comercial e não entra no open source |
-| `src/utils/heroCliLogic.ts` | Snippets de execução via `npx` e `docker` | Pode alimentar a documentação gerada. Os textos são da landing |
-| `src/utils/roiLogic.ts` | Cálculo puro de projeção de horas e custo | Pode virar métrica de horas economizadas na triagem. Os valores são comerciais e precisam ser recalibrados |
-| `src/components/DiagnosticFormSection.tsx` | Formulário de diagnóstico | Só vale se virar formulário de intake. Hoje está ligado a leads comerciais |
+- `src/core/ports/triagePorts.ts`: contratos de ticket, repositório, pull request e modelo de linguagem.
+- `src/core/domain/pullRequestPolicy.ts`: política que espelha a seção 4 do `AGENTS.md` (RCA, Blast Radius, revisão humana e auto-merge desligado).
 
-## Baixo valor: arquivar ou descartar
+## O que foi removido da branch principal
 
-| Arquivo | Motivo |
-| :--- | :--- |
-| `HeroSection`, `ProblemSection`, `ValuePillarsSection`, `ComparisonSection`, `PricingSection`, `FaqSection`, `Footer`, `Navbar`, `ScrollProgressBar` | Copy e layout da landing antiga. O conteúdo ITIL pode ser reescrito a partir do modelo novo |
-| `CasepilotoSection`, `OpenSourceWorkbenchSection` (869 linhas), `CodeTransformationSection` | Casos e textos de marketing. `CodeTransformationSection` depende de `CODE_TRANSFORMATIONS`, que deve ser preservado |
-| `OpenCoreSection`, `OpenCoreDashboard`, `openCoreDashboardLogic.ts` | Telemetria com valores fixos (`BASE_TELEMETRY_BY_WINDOW`). Não há dados reais; não reaproveitar como métrica |
-| `GitHubStarsWidget`, `GitHooksStatus`, `PipelineStatusSection`, `pipelineStatusLogic.ts` | Status simulado de canais e checks. Dados fictícios |
-| `ComparisonSection` e `COMPARISON_ROWS` | Comparativo comercial com concorrentes |
+Componentes da landing antiga (`HeroSection`, `PricingSection`, `Navbar`, entre outros), utilitários de demonstração sem uso (`roiLogic`, `openCoreDashboardLogic`, `pipelineStatusLogic`, `githubStarsLogic`, `leadSubmission`, `heroCliLogic`), dependências sem uso e variáveis `VITE_*` da landing. Tudo está disponível na tag `legacy/landing-2026`.
 
-## Riscos a considerar antes de reaproveitar
+## Riscos a considerar
 
-- **Dados fictícios:** `PR_DIFF_FILES`, `PR_CHECKS`, `CORE_OPEN_SOURCE_REPO`, `BASE_TELEMETRY_BY_WINDOW` e `PLAN_OPTIONS` não representam resultados reais. Não devem ir para a inbox nem para a documentação como fatos.
-- **Conteúdo comercial:** planos, preços, ROI e comparativos são de uma oferta antiga. Recalibrar antes de publicar.
-- **Acoplamento com React:** a lógica está em `src/utils/` e é pura, o que facilita o reaproveitamento. Os componentes não devem ser migrados como estão.
+- **Dados fictícios:** `PR_DIFF_FILES`, `PR_CHECKS`, `BASE_TELEMETRY_BY_WINDOW` e `PLAN_OPTIONS` não representam resultados reais. Não devem ir para a inbox nem para a documentação como fatos.
+- **Conteúdo comercial:** preços, ROI e comparativos são de uma oferta antiga e precisam ser recalibrados antes de qualquer publicação.
+- **Descrições de etapas:** os textos de `ITIL_STAGES` ainda têm tom de marketing e devem ser revisados ao implementar os adapters.
 
-## Sugestão de encaminhamento
+## Próximos passos
 
-1. Migrar `ITIL_STAGES`, `ItilTier`, `CODE_TRANSFORMATIONS` e `validateDiagnosticForm` para `src/core/domain/`, criando as portas em `src/core/ports/`. Isso também cria a pasta que o `AGENTS.md` já descreve e que hoje não existe.
-2. Usar `buildSplitDiffRows` e os tipos de diff na visualização do PR gerado.
-3. Usar `gitHooksLogic` e `CODE_TRANSFORMATIONS` como casos de teste das regras DRY e de arquitetura.
-4. Arquivar a landing antiga em uma branch ou tag (por exemplo `legacy/landing-2026`) antes de remover qualquer arquivo. Isso mantém o conteúdo acessível sem poluir o código principal.
-5. Decidir em conjunto o que sai, item por item, antes de qualquer remoção.
+1. Implementar adapters das portas em `src/adapters/` (conector de tickets, GitHub para leitura e PR, modelo de linguagem).
+2. Ligar `transitionTriage` e `evaluatePullRequestEvidence` ao fluxo real de geração de PR.
+3. Decidir, junto ao time, quais exemplos de `src/core/examples/` entram na documentação pública.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getGitHookScenario, summarizeHookOutcomes } from './gitHooksLogic';
+import { getGitHookScenario, summarizeHookOutcomes } from './gitHooksRules';
 
 test('returns clean and violation git hook scenarios with accurate exit codes', () => {
   const clean = getGitHookScenario('clean');
