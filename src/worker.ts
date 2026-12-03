@@ -31,6 +31,7 @@ function respond(
 }
 
 function authorized(request: Request, adminToken: string): boolean {
+  if (!adminToken) return false;
   const authorization = request.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) return false;
   const supplied = authorization.slice('Bearer '.length);
