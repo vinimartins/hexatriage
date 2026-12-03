@@ -16,6 +16,10 @@
     "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts cli/*.test.ts",
     "start": "tsx src/engine/server.ts",
     "start:webhook": "tsx src/engine/server.ts",
+    "dev:worker": "npx wrangler dev",
+    "deploy": "npm run build && npx wrangler deploy",
+    "db:migrate:local": "npx wrangler d1 execute hexatriage --local --file=./migrations/0001_init.sql",
+    "db:migrate:remote": "npx wrangler d1 execute hexatriage --remote --file=./migrations/0001_init.sql",
     "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {

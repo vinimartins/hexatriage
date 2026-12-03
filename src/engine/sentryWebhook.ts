@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { timingSafeEqual, webcrypto } from 'node:crypto';
 import path from 'node:path';
 import { redactSensitiveData } from '../oss/piiRedactor';

@@ -1,0 +1,160 @@
+import { Buffer } from 'node:buffer';
+import { createD1IncidentStore } from './engine/d1IncidentStore';
+import {
+  normalizeSentryIssueAlert,
+  SentryWebhookError,
+} from './engine/sentryWebhook';
+
+interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  SENTRY_CLIENT_SECRET: string;
+  HEXATRIAGE_ADMIN_TOKEN: string;
+}
+
+const MAX_BODY_BYTES = 1_048_576;
+
+function respond(
+  statusCode: number,
+  body: object,
+  headers: Record<string, string> = {}
+): Response {
+  return new Response(JSON.stringify(body), {
+    status: statusCode,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      ...headers,
+    },
+  });
+}
+
+function authorized(request: Request, adminToken: string): boolean {
+  const authorization = request.headers.get('authorization');
+  if (!authorization?.startsWith('Bearer ')) return false;
+  const supplied = authorization.slice('Bearer '.length);
+  if (supplied.length !== adminToken.length) return false;
+  let difference = 0;
+  for (let index = 0; index < supplied.length; index += 1) {
+    difference |= supplied.charCodeAt(index) ^ adminToken.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+async function readRawBody(request: Request): Promise<Buffer> {
+  const contentLength = request.headers.get('content-length');
+  if (contentLength !== null && Number(contentLength) > MAX_BODY_BYTES) {
+    throw new SentryWebhookError('Payload excede o limite permitido.', 413);
+  }
+  const buffer = await request.arrayBuffer();
+  if (buffer.byteLength > MAX_BODY_BYTES) {
+    throw new SentryWebhookError('Payload excede o limite permitido.', 413);
+  }
+  return Buffer.from(buffer);
+}
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const requestPath = url.pathname;
+  const store = createD1IncidentStore(env.DB);
+
+  if (requestPath === '/api/healthz' && request.method === 'GET') {
+    try {
+      await store.ready();
+      return respond(200, { status: 'ok', service: 'hexatriage' });
+    } catch {
+      return respond(503, { status: 'unavailable', service: 'hexatriage' });
+    }
+  }
+
+  if (requestPath.startsWith('/api/incidents')) {
+    if (!authorized(request, env.HEXATRIAGE_ADMIN_TOKEN)) {
+      return respond(
+        401,
+        { error: 'Token de acesso inválido ou ausente.' },
+        { 'www-authenticate': 'Bearer realm="hexatriage"' }
+      );
+    }
+  }
+
+  if (requestPath === '/api/incidents' && request.method === 'GET') {
+    const query = url.searchParams.get('q') ?? '';
+    const rawLimit = url.searchParams.get('limit');
+    const limit = rawLimit === null ? 50 : Number(rawLimit);
+    if (query.length > 120 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return respond(400, {
+        error: 'Parâmetros inválidos: q até 120 caracteres, limit 1–100.',
+      });
+    }
+    try {
+      return respond(200, await store.list({ query, limit }));
+    } catch {
+      return respond(503, { error: 'Não foi possível ler o índice de incidentes.' });
+    }
+  }
+
+  const incidentMatch = requestPath.match(/^\/api\/incidents\/([a-f\d]{32})$/i);
+  if (incidentMatch && request.method === 'GET') {
+    try {
+      const incident = await store.get(incidentMatch[1]);
+      if (!incident) {
+        return respond(404, { error: 'Incidente não encontrado.' });
+      }
+      return respond(200, { incident });
+    } catch {
+      return respond(503, { error: 'Não foi possível ler o incidente.' });
+    }
+  }
+
+  if (requestPath.startsWith('/api/')) {
+    return respond(404, { error: 'Rota de API não encontrada.' });
+  }
+
+  if (requestPath === '/webhooks/sentry') {
+    if (request.method !== 'POST') {
+      return respond(405, { error: 'Método não permitido.' }, { allow: 'POST' });
+    }
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (contentType !== 'application/json') {
+      return respond(415, { error: 'Content-Type application/json obrigatório.' });
+    }
+
+    try {
+      const rawBody = await readRawBody(request);
+      const incident = await normalizeSentryIssueAlert(
+        rawBody,
+        request.headers.get('sentry-hook-signature') ?? undefined,
+        env.SENTRY_CLIENT_SECRET,
+        request.headers.get('sentry-hook-resource') ?? undefined
+      );
+      const result = await store.accept(incident);
+      return respond(result.stored ? 202 : 200, {
+        accepted: true,
+        duplicate: !result.stored,
+        schema: incident.schema,
+        source: incident.source,
+        sourceEventId: incident.sourceEventId,
+      });
+    } catch (error) {
+      if (error instanceof SentryWebhookError) {
+        return respond(error.statusCode, { error: error.message });
+      }
+      return respond(500, {
+        error: 'Incidente verificado, mas não foi possível persistir.',
+      });
+    }
+  }
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return respond(404, { error: 'Rota não encontrada.' });
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
+export default {
+  fetch(request: Request, env: Env): Promise<Response> {
+    return handleRequest(request, env);
+  },
+};

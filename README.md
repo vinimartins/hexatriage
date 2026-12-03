@@ -1,6 +1,6 @@
 # HexaTriage — inbox self-hosted para incidentes Sentry
 
-> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. As telas de pipeline são demonstrações estáticas, não incidentes ou PRs reais.
+> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local (JSONL) ou D1 e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. As telas de pipeline são demonstrações estáticas, não incidentes ou PRs reais.
 
 O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI continua oferecendo verificações heurísticas locais. O produto ainda não diagnostica a causa raiz, analisa o repositório, gera patches ou abre Pull Requests.
 
@@ -11,7 +11,7 @@ O código está sob Apache-2.0. Nenhum modelo é chamado e nenhum arquivo do rep
 - `check`: verifica padrões heurísticos de fronteiras e duplicação em arquivos TypeScript/JavaScript.
 - `redact`: imprime ao stdout uma versão com alguns padrões conhecidos mascarados; não modifica o arquivo original.
 - `evidence`: formata um relatório a partir de JSON explícito do usuário; não valida a veracidade das alegações.
-- Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL e remove duplicatas mesmo após reiniciar.
+- Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL (Node.js) ou D1 (Cloudflare Workers) e remove duplicatas mesmo após reiniciar.
 - Inbox em `/app`: busca incidentes, apresenta detalhes e stack frames; exige token administrativo.
 - API: `GET /api/healthz`, `GET /api/incidents` e `GET /api/incidents/:eventId`.
 
@@ -35,6 +35,31 @@ npm start
 ```
 
 Abra `http://127.0.0.1:8787/app`, informe o token administrativo e configure no Sentry um issue alert para `https://SEU_HOST/webhooks/sentry`. O listener local aceita somente loopback por padrão. Para receber eventos externos, publique atrás de um proxy HTTPS com controles de rede.
+
+### Deploy 24/7 na Cloudflare Workers + D1 (plano gratuito)
+
+O adapter `src/worker.ts` executa a mesma validação HMAC e a mesma inbox em Cloudflare Workers, usando D1 no lugar do JSONL. Para este volume, o plano gratuito da Cloudflare é suficiente e não exige cartão.
+
+```bash
+npx wrangler login
+npx wrangler d1 create hexatriage
+# copie o database_id retornado para wrangler.toml
+npx wrangler d1 execute hexatriage --remote --file=./migrations/0001_init.sql
+npm run build
+npx wrangler deploy
+npx wrangler secret put SENTRY_CLIENT_SECRET --name hexatriage
+npx wrangler secret put HEXATRIAGE_ADMIN_TOKEN --name hexatriage
+```
+
+O deploy imprime uma URL como `https://hexatriage.SEU_SUBDOMINIO.workers.dev`. Configure a Internal Integration do Sentry com `https://.../webhooks/sentry` e marque **Alert Action**. A inbox fica em `https://.../app` e usa o mesmo `HEXATRIAGE_ADMIN_TOKEN`.
+
+Para testar o Worker localmente:
+
+```bash
+npm run build
+npm run db:migrate:local
+npm run dev:worker
+```
 
 ### Docker
 
@@ -63,7 +88,7 @@ npm start
 npm run dev
 ```
 
-**Limites operacionais:** não há rate limiting, múltiplos usuários, fila de retry, retenção automática ou suporte a múltiplas réplicas. O índice local aceita até 100.000 event IDs; arquive e gire o JSONL antes desse limite. Use uma instância única e restrinja a exposição com TLS e controles de rede. A redação é heurística, não uma garantia de remoção completa de dados sensíveis.
+**Limites operacionais:** não há rate limiting, múltiplos usuários, fila de retry, retenção automática ou suporte a múltiplas réplicas. O índice local em JSONL aceita até 100.000 event IDs; arquive e gire o JSONL antes desse limite. No adapter D1, valem os limites do plano gratuito da Cloudflare (5 GB, 5 milhões de leituras/dia e 100 mil escritas/dia). Use TLS e controles de rede. A redação é heurística, não uma garantia de remoção completa de dados sensíveis.
 
 ## CLI local
 
