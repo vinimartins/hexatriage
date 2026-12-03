@@ -64,3 +64,10 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
 - 116 testes passando, com checagem de tipos. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
+
+## Persistência do cofre: Cloudflare D1
+
+- Decisão: D1, por já estar no projeto e ser gratuito no volume previsto. Supabase fica bloqueado pelo limite de dois projetos gratuitos da conta.
+- Feito: migração `migrations/0002_chaves_api.sql` (somente texto cifrado, provedores `anthropic` e `openai`) e adaptador `D1KeyRecordStore`, testado contra SQLite local com a mesma interface do D1.
+- Não feito: a migração não foi aplicada no D1 remoto. Isso exige decisão do operador, porque o banco `hexatriage` do `wrangler.toml` pode já conter dados.
+- Pendência de higiene: o `wrangler.toml` tem identificadores de Access do domínio `SUA_EQUIPE`, que são do cliente piloto. Não devem estar num repositório open source.
