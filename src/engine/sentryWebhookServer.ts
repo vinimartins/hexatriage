@@ -16,6 +16,7 @@ import {
   normalizeSentryIssueAlert,
   SentryWebhookError,
 } from './sentryWebhook';
+import { FailureRateLimiter } from './rateLimiter';
 
 export interface SentryWebhookServerOptions {
   clientSecret: string;
@@ -23,6 +24,22 @@ export interface SentryWebhookServerOptions {
   store: IncidentStore;
   maxBodyBytes?: number;
   webRoot?: string;
+  /** Limita falhas de autenticação (login) e de assinatura (webhook) por IP de origem. */
+  failureLimiter?: FailureRateLimiter;
+}
+
+/** Padrão: 10 falhas por IP a cada 15 minutos. */
+export function createDefaultFailureLimiter(): FailureRateLimiter {
+  return new FailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60_000 });
+}
+
+function clientKey(request: IncomingMessage): string {
+  return request.socket.remoteAddress ?? 'desconhecido';
+}
+
+function respondRateLimited(response: ServerResponse, retryAfterSeconds: number): void {
+  response.setHeader('retry-after', String(retryAfterSeconds));
+  respond(response, 429, { error: 'Muitas tentativas falhas. Aguarde antes de tentar novamente.' });
 }
 
 function respond(
@@ -115,6 +132,7 @@ export function createSentryWebhookServer({
   store,
   maxBodyBytes = 1_048_576,
   webRoot,
+  failureLimiter = createDefaultFailureLimiter(),
 }: SentryWebhookServerOptions): Server {
   if (!clientSecret.trim()) throw new Error('SENTRY_CLIENT_SECRET é obrigatório.');
   if (adminToken.trim().length < 32) {
@@ -142,6 +160,12 @@ export function createSentryWebhookServer({
         respond(response, 415, { error: 'Content-Type application/json obrigatório.' });
         return;
       }
+      const loginLimit = failureLimiter.status(clientKey(request));
+      if (loginLimit.limited) {
+        request.resume();
+        respondRateLimited(response, loginLimit.retryAfterSeconds);
+        return;
+      }
       try {
         const body = await readJsonBody(request, maxBodyBytes);
         const token =
@@ -150,6 +174,7 @@ export function createSentryWebhookServer({
             ? (body as { token: string }).token
             : '';
         if (!constantTimeEqual(token, adminToken)) {
+          failureLimiter.recordFailure(clientKey(request));
           respond(response, 401, { error: 'Token de acesso inválido.' });
           return;
         }
@@ -319,6 +344,13 @@ export function createSentryWebhookServer({
       return;
     }
 
+    const webhookLimit = failureLimiter.status(clientKey(request));
+    if (webhookLimit.limited) {
+      request.resume();
+      respondRateLimited(response, webhookLimit.retryAfterSeconds);
+      return;
+    }
+
     try {
       const rawBody = await readRawBody(request, maxBodyBytes);
       const signatureHeader = request.headers['sentry-hook-signature'];
@@ -341,6 +373,9 @@ export function createSentryWebhookServer({
       });
     } catch (error) {
       if (error instanceof SentryWebhookError) {
+        if (error.statusCode === 401) {
+          failureLimiter.recordFailure(clientKey(request));
+        }
         respond(response, error.statusCode, { error: error.message });
         return;
       }

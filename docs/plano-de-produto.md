@@ -170,6 +170,7 @@ Os prazos são estimativas de esforço, não compromissos. Cada fase termina num
 5. **Piloto:** qual time, com quantos chamados reais e sob qual regra de anonimização?
 6. **Equipe:** quantas pessoas, com quais perfis (backend, segurança, IA, produto)? As fases assumem ao menos uma pessoa em segurança e uma em avaliação de IA.
 7. **Limite de escopo do primeiro lançamento:** apenas Node/TypeScript, ou também Python e Java? Recomendo começar por uma linguagem.
+8. **Auto-merge (decidido):** padrão desligado. O HexaTriage nunca liga o auto-merge nem abre PR com essa opção marcada. A liberação é decisão do administrador do repositório do cliente, no próprio GitHub, com as proteções de branch dele. Se o produto oferecer a opção, só com: aprovação humana registrada, checks verdes no SHA exato, apenas mudanças de baixo risco (documentação, lint, dependências sem alteração de código), nenhum arquivo de autenticação, pagamento ou dados pessoais, Blast Radius dentro do limite e log de auditoria. Termos de uso deixam explícito que o fornecedor não responde por mudanças mergeadas automaticamente.
 
 ---
 

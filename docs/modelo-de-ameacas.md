@@ -1,0 +1,49 @@
+# Modelo de ameaças do HexaTriage
+
+Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases, diagnóstico e geração de PR.
+
+## Ativos
+
+- Token administrativo e sessão do inbox.
+- Segredo de integração do Sentry (assinatura dos webhooks).
+- Conteúdo de alertas e chamados (pode conter dados pessoais e trechos de código).
+- Credenciais de provedores de modelo e de GitHub (fases 2 a 4).
+- Integridade do repositório do cliente e dos PRs abertos.
+
+## Atores e confiança
+
+| Ator | Confiança | Observação |
+| :--- | :--- | :--- |
+| Operador (administrador da instalação) | Alta | Controla segredos e políticas |
+| Sistema de origem (Sentry, conector) | Média | Autenticado por HMAC ou pelo próprio conector; o conteúdo continua não confiável |
+| Texto de alerta ou chamado | **Nenhuma** | Pode ser escrito por terceiros, inclusive com instruções maliciosas |
+| Modelo de linguagem | Média | Saída validada por esquema; nunca executada diretamente |
+| Visitante anônimo da rede | Nenhuma | Pode tentar força bruta no login e forjar webhooks |
+
+## Ameaças e controles
+
+| # | Ameaça | Controle | Estado |
+| :--- | :--- | :--- | :--- |
+| T1 | Força bruta no token administrativo | Limite de 10 falhas por IP em 15 minutos, resposta 429 com `Retry-After` (`src/engine/rateLimiter.ts`) | Implementado no servidor Node. No Worker, ver a lacuna L1 |
+| T2 | Webhook forjado | Verificação HMAC sobre os bytes exatos do corpo, comparação em tempo constante | Implementado |
+| T3 | Abuso de webhook com assinatura inválida | Mesmo limite de T1, aplicado a falhas de assinatura | Implementado no servidor Node |
+| T4 | Token em texto claro no navegador | Cookie `HttpOnly` assinado com expiração de 30 dias | Implementado |
+| T5 | Token de admin fraco | Recusa de token com menos de 32 caracteres | Implementado |
+| T6 | Vazamento de dados pessoais em log | Log sem conteúdo de chamado; redação heurística de CPF, CNPJ, e-mail, JWT e chaves | Parcial: a redação é heurística (`src/oss/piiRedactor.ts`) |
+| T7 | Vazamento de dados ao provedor de modelo | Redação antes do envio (fase 2) | **Pendente** |
+| T8 | Prompt injection no conteúdo do chamado | Conteúdo tratado como dado; saída do modelo validada por esquema; nenhuma ação a partir do texto | **Pendente** (fases 2 e 3) |
+| T9 | Patch malicioso ou que remove testes | Verificação de escopo (Blast Radius), revisão humana obrigatória, política de PR | Política implementada; verificação de escopo **pendente** (fase 3) |
+| T10 | Execução de código do projeto alvo | Sandbox com limites de tempo, memória e rede; sem segredos do operador no ambiente | **Pendente** (fase 3) |
+| T11 | Credencial de GitHub com escopo excessivo | GitHub App ou token de escopo mínimo | **Pendente** (fase 4) |
+| T12 | Merge automático não revisado | Auto-merge desligado por padrão; liberação somente pelo administrador do repositório do cliente, com condições mínimas (ver `docs/plano-de-produto.md`, seção 7) | Política implementada no domínio (`src/core/domain/pullRequestPolicy.ts`); liberação **pendente** |
+| T13 | Dependência com vulnerabilidade conhecida | `npm audit` sem achados; atualização do `zod` transitivo | Implementado no estado atual; revisar a cada mudança |
+
+## Lacunas conhecidas
+
+- **L1 — Limite de falhas no Worker.** O limitador do servidor Node vive na memória do processo. Num Worker da Cloudflare, cada instância tem a sua, então o limite não é global. **Ação:** configurar uma regra de limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry`. Isso precisa ser feito pelo operador na conta dele.
+- **L2 — IP atrás de proxy.** O limitador usa o endereço de socket. Atrás de um proxy reverso, todos os clientes aparecem com o IP do proxy, o que bloqueia mais do que deveria. **Ação:** o operador deve configurar o proxy para tratar `X-Forwarded-For` apenas do próprio proxy. Ainda não há suporte a essa configuração.
+- **L3 — Redação de PII é heurística.** Não substitui revisão de dados sensíveis antes de compartilhar qualquer conteúdo.
+
+## Critério de revisão
+
+Este modelo é revisado a cada fase do plano de produto, e sempre que um novo conector, provedor de modelo ou permissão de escrita for adicionado.

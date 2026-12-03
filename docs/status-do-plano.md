@@ -1,0 +1,56 @@
+# Status do plano de produto
+
+Atualizado a partir do commit de Fase 0 e Fase 1. Referência: `docs/plano-de-produto.md`.
+
+## Premissas adotadas (decisões da seção 7 ainda não confirmadas)
+
+Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode ser trocado; a troca tem efeito nas fases indicadas.
+
+| Decisão | Premissa adotada | Efeito se mudar |
+| :--- | :--- | :--- |
+| 1. Modelo de negócio | Open source (Apache-2.0); serviço hospedado como opção futura | Fase 5 |
+| 2. Provedor de modelo | Local (Ollama) como padrão; BYOK opcional | Fase 2 |
+| 3. Fonte de chamados | Conectores MCP genéricos; nenhum sistema específico no código | Fase 1 e 5 |
+| 4. Escrita de volta | Somente leitura | Fase 4 |
+| 5. Piloto | Não definido: aguardando time e chamados reais | Gate 1 e Gate 4 |
+| 6. Equipe | Não definida | Ritmo de todas as fases |
+| 7. Linguagem inicial | TypeScript/Node.js | Fases 2 e 3 |
+| 8. Auto-merge | Desligado por padrão; liberação só pelo cliente, com condições mínimas | Fase 4 e termos de uso |
+
+## Estado dos gates
+
+| Gate | Critério | Estado |
+| :--- | :--- | :--- |
+| **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook (servidor Node), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento, e limite de taxa no Worker (ação do operador, ver L1) |
+| **G1** Triagem confiável | 80% de concordância com o tech lead em 30 chamados reais | **Não atingido.** Falta: o conjunto de 30 chamados anonimizados e a avaliação do tech lead. A classificação atual é determinística e propositalmente simples: no exemplo, o chamado "totais duplicados" ficou como P3 e tipo indefinido, o que mostra a lacuna que o gate precisa medir |
+| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Não iniciado.** Bloqueado por provedor de modelo e conjunto de avaliação com casos de causa conhecida |
+| **G3** Patch em sandbox | 50% dos patches passam nos testes do projeto, sem arquivo fora do escopo | **Não iniciado.** Bloqueado por G2 e pela sandbox |
+| **G4** Piloto real | 20 chamados com aceitação de rascunho ≥ 30%, zero merge sem revisão, zero vazamento | **Não iniciado.** Bloqueado por G3 e por GitHub App |
+| **G5** Produto | Três equipes externas por 30 dias | **Não iniciado** |
+
+## O que foi entregue nesta etapa
+
+- **Fase 0**
+  - Limite de falhas por IP: 10 falhas em 15 minutos, resposta 429 com `Retry-After`, para login e para assinatura inválida do webhook (`src/engine/rateLimiter.ts`).
+  - Modelo de ameaças com controles, estado de cada um e três lacunas declaradas (`docs/modelo-de-ameacas.md`).
+  - Container corrigido e validado.
+- **Fase 1 (parcial)**
+  - Classificação determinística com prioridade, tipo e motivos explícitos (`src/core/domain/triageClassification.ts`).
+  - Relatório Markdown ordenado por prioridade (`src/core/domain/triageReport.ts`).
+  - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
+- **Premissa de segurança**
+  - Auto-merge registrado como decisão na seção 7 do plano.
+
+## O que não foi feito e por quê
+
+- **Fase 2 (diagnóstico com modelo de linguagem):** exige escolha de provedor, uma chave de API ou um Ollama rodando, e um conjunto de casos com causa conhecida. Não tenho nenhum dos três, e inventar casos de avaliação geraria um número sem valor.
+- **Fase 3 (patch em sandbox):** depende de um diagnóstico confiável; sem G2, a geração de patch seria apenas texto plausível.
+- **Fase 4 (PR):** exige uma GitHub App ou token com escopo mínimo, criado pelo titular da conta. Não crio credenciais em nome de ninguém.
+- **Gate 1 e piloto:** exigem dados reais anonimizados e a avaliação de um tech lead.
+
+## Próximos passos, em ordem
+
+1. Definir o piloto: time, quantidade de chamados e regra de anonimização. Destrava G1.
+2. Escolher o provedor de modelo e preparar 10 casos de causa conhecida. Destrava G2.
+3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
+4. Operador configura o limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry` (lacuna L1).
