@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { verifyAccessJwt } from './engine/accessJwt';
 import { createD1IncidentStore } from './engine/d1IncidentStore';
 import {
   constantTimeEqual,
@@ -19,6 +20,8 @@ interface Env {
   ASSETS: Fetcher;
   SENTRY_CLIENT_SECRET: string;
   HEXATRIAGE_ADMIN_TOKEN: string;
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
 }
 
 const MAX_BODY_BYTES = 1_048_576;
@@ -43,17 +46,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-async function sessionAuthorized(request: Request, adminToken: string): Promise<boolean> {
-  return verifySession(readCookie(request.headers.get('cookie'), SESSION_COOKIE), adminToken);
+type AuthMethod = 'access' | 'bearer' | 'session';
+
+interface AuthResult {
+  ok: boolean;
+  method?: AuthMethod;
+  email?: string;
 }
 
-async function authorized(request: Request, adminToken: string): Promise<boolean> {
-  if (!adminToken) return false;
+async function authenticate(request: Request, env: Env): Promise<AuthResult> {
+  if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
+    const jwt = request.headers.get('cf-access-jwt-assertion');
+    if (jwt) {
+      const identity = await verifyAccessJwt(jwt, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+      if (identity) return { ok: true, method: 'access', email: identity.email };
+    }
+  }
+
+  if (!env.HEXATRIAGE_ADMIN_TOKEN) return { ok: false };
+
   const authorization = request.headers.get('authorization');
   if (authorization?.startsWith('Bearer ')) {
-    return constantTimeEqual(authorization.slice('Bearer '.length), adminToken);
+    return constantTimeEqual(authorization.slice('Bearer '.length), env.HEXATRIAGE_ADMIN_TOKEN)
+      ? { ok: true, method: 'bearer' }
+      : { ok: false };
   }
-  return sessionAuthorized(request, adminToken);
+
+  const cookie = readCookie(request.headers.get('cookie'), SESSION_COOKIE);
+  const validSession = await verifySession(cookie, env.HEXATRIAGE_ADMIN_TOKEN);
+  return validSession ? { ok: true, method: 'session' } : { ok: false };
 }
 
 async function readRawBody(request: Request): Promise<Buffer> {
@@ -119,14 +140,19 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   }
 
   if (requestPath === '/api/session' && request.method === 'GET') {
-    if (await authorized(request, env.HEXATRIAGE_ADMIN_TOKEN)) {
-      return respond(200, { authenticated: true });
+    const auth = await authenticate(request, env);
+    if (auth.ok) {
+      return respond(200, {
+        authenticated: true,
+        method: auth.method,
+        ...(auth.email ? { email: auth.email } : {}),
+      });
     }
     return respond(401, { authenticated: false });
   }
 
   if (requestPath.startsWith('/api/incidents')) {
-    if (!(await authorized(request, env.HEXATRIAGE_ADMIN_TOKEN))) {
+    if (!(await authenticate(request, env)).ok) {
       return respond(
         401,
         { error: 'Token de acesso inválido ou ausente.' },

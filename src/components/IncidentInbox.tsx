@@ -58,6 +58,7 @@ function levelClass(level: string): string {
 
 export function IncidentInbox() {
   const [session, setSession] = useState<SessionState>('checking');
+  const [identity, setIdentity] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [query, setQuery] = useState('');
@@ -81,7 +82,14 @@ export function IncidentInbox() {
           credentials: 'same-origin',
           cache: 'no-store',
         });
-        if (active) setSession(response.ok ? 'authenticated' : 'anonymous');
+        if (!active) return;
+        if (response.ok) {
+          const result = (await response.json()) as { email?: string };
+          setIdentity(result.email ?? '');
+          setSession('authenticated');
+        } else {
+          setSession('anonymous');
+        }
       } catch {
         if (active) {
           setSession('anonymous');
@@ -173,6 +181,7 @@ export function IncidentInbox() {
       setError('');
       setData(null);
       setTokenDraft('');
+      setIdentity('');
       setSession('authenticated');
     } catch {
       setError('API indisponível. Verifique se o receiver está em execução.');
@@ -188,6 +197,7 @@ export function IncidentInbox() {
       // A sessão local é encerrada mesmo se a rede falhar.
     }
     setSession('anonymous');
+    setIdentity('');
     setData(null);
     setSelectedId('');
     setError('');
@@ -213,14 +223,21 @@ export function IncidentInbox() {
             </div>
           </div>
           {session === 'authenticated' && (
-            <button
-              type="button"
-              onClick={() => void disconnect()}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Sair</span>
-            </button>
+            <div className="flex items-center gap-3">
+              {identity && (
+                <span className="hidden text-xs text-slate-500 dark:text-slate-400 sm:inline">
+                  {identity}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void disconnect()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Sair</span>
+              </button>
+            </div>
           )}
         </div>
       </header>
