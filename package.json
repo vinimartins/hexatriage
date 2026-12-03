@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts src/core/*/*.test.ts cli/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts src/core/*/*.test.ts src/adapters/*/*.test.ts cli/*.test.ts",
     "start": "tsx src/engine/server.ts",
     "dev:worker": "npx wrangler dev",
     "deploy": "npm run build && npx wrangler deploy",
