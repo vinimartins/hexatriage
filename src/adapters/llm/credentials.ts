@@ -2,7 +2,7 @@
 // OAuth de assinatura de terceiros não é suportado: a Anthropic proíbe esse uso, e a OpenAI ainda não foi verificada (ver docs/modelos.md).
 
 export interface CredentialSource {
-  readonly provider: 'anthropic' | 'openai';
+  readonly provider: 'anthropic' | 'openai' | 'deepseek';
   getApiKey(): string;
 }
 

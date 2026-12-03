@@ -2,11 +2,12 @@
 // Nunca ecoa valores de configuração em erros: uma variável mal colocada pode conter uma chave.
 
 import { envCredentialSource } from './credentials';
+import { DeepSeekDiagnosisModel } from './deepseekProvider';
 import { LocalDiagnosisModel } from './localProvider';
 import { AnthropicDiagnosisModel, FetchLike, OpenAiDiagnosisModel } from './providers';
 import { DiagnosisModel, RedactingDiagnosisModel, RedactionEvent } from './redactingModel';
 
-export const PROVIDER_NAMES = ['anthropic', 'openai', 'ollama'] as const;
+export const PROVIDER_NAMES = ['anthropic', 'openai', 'deepseek', 'ollama'] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 export interface ModelSelection {
@@ -55,6 +56,13 @@ export function createDiagnosisModel(selection: ModelSelection, options: Factory
       inner = new OpenAiDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('openai', 'OPENAI_API_KEY', env),
+        fetch: options.fetch,
+      });
+      break;
+    case 'deepseek':
+      inner = new DeepSeekDiagnosisModel({
+        model: selection.model,
+        credentials: envCredentialSource('deepseek', 'DEEPSEEK_API_KEY', env),
         fetch: options.fetch,
       });
       break;
