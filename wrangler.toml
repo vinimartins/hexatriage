@@ -2,6 +2,7 @@ name = "hexatriage"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+preview_urls = false
 
 [assets]
 directory = "./dist"
@@ -15,3 +16,7 @@ database_id = "SUBSTITUA_PELO_ID_DO_SEU_D1"
 
 [observability]
 enabled = true
+
+[vars]
+ACCESS_TEAM_DOMAIN = "SUA_EQUIPE.cloudflareaccess.com"
+ACCESS_AUD = "SEU_AUD_DO_ACCESS,SEU_AUD_DO_ACCESS"

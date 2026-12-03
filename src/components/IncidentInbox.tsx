@@ -59,6 +59,7 @@ function levelClass(level: string): string {
 export function IncidentInbox() {
   const [session, setSession] = useState<SessionState>('checking');
   const [identity, setIdentity] = useState('');
+  const [logoutUrl, setLogoutUrl] = useState('');
   const [tokenDraft, setTokenDraft] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [query, setQuery] = useState('');
@@ -84,8 +85,9 @@ export function IncidentInbox() {
         });
         if (!active) return;
         if (response.ok) {
-          const result = (await response.json()) as { email?: string };
+          const result = (await response.json()) as { email?: string; logoutUrl?: string };
           setIdentity(result.email ?? '');
+          setLogoutUrl(result.logoutUrl ?? '');
           setSession('authenticated');
         } else {
           setSession('anonymous');
@@ -182,6 +184,7 @@ export function IncidentInbox() {
       setData(null);
       setTokenDraft('');
       setIdentity('');
+      setLogoutUrl('');
       setSession('authenticated');
     } catch {
       setError('API indisponível. Verifique se o receiver está em execução.');
@@ -191,6 +194,10 @@ export function IncidentInbox() {
   };
 
   const disconnect = async () => {
+    if (logoutUrl) {
+      window.location.assign(logoutUrl);
+      return;
+    }
     try {
       await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {
@@ -198,6 +205,7 @@ export function IncidentInbox() {
     }
     setSession('anonymous');
     setIdentity('');
+    setLogoutUrl('');
     setData(null);
     setSelectedId('');
     setError('');

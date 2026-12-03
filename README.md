@@ -53,6 +53,25 @@ npx wrangler secret put HEXATRIAGE_ADMIN_TOKEN --name hexatriage
 
 O deploy imprime uma URL como `https://hexatriage.SEU_SUBDOMINIO.workers.dev`. Configure a Internal Integration do Sentry com `https://.../webhooks/sentry` e marque **Alert Action**. A inbox fica em `https://.../app`: informe o `HEXATRIAGE_ADMIN_TOKEN` uma vez e o navegador mantém a sessão por 30 dias. A API também aceita `Authorization: Bearer $HEXATRIAGE_ADMIN_TOKEN` para automações.
 
+### Login por e-mail (sem token) com Cloudflare Access
+
+Com Access habilitado, a inbox usa login por código no e-mail e o token deixa de ser necessário no navegador. Crie uma organização Zero Trust e dois self-hosted apps no mesmo host do Worker:
+
+- `SEU_HOST/app*`
+- `SEU_HOST/api*`
+
+Use uma política `allow` com o e-mail do operador e mantenha `/webhooks/sentry` fora do Access (a assinatura HMAC continua sendo a autenticação do webhook). Se quiser um healthcheck público, crie um app mais específico para `SEU_HOST/api/healthz` com decisão `bypass`.
+
+Configure no Worker:
+
+```bash
+# vars no wrangler.toml (não são segredos)
+ACCESS_TEAM_DOMAIN = "SUA_EQUIPE.cloudflareaccess.com"
+ACCESS_AUD = "AUD_DO_APP_DE_INBOX,AUD_DO_APP_DE_API"
+```
+
+O Worker valida o header `Cf-Access-Jwt-Assertion` (RS256, `iss`, `aud` e `exp`) antes de liberar a API. Sessões do Access duram o valor configurado no app (por exemplo, `720h`); o botão **Sair** encerra também a sessão do Access.
+
 Para testar o Worker localmente:
 
 ```bash

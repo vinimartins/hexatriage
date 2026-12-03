@@ -79,8 +79,9 @@ export interface AccessIdentity {
 export async function verifyAccessJwt(
   token: string,
   teamDomain: string,
-  audience: string
+  audiences: string[]
 ): Promise<AccessIdentity | null> {
+  if (audiences.length === 0) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
 
@@ -98,8 +99,8 @@ export async function verifyAccessJwt(
   const now = Math.floor(Date.now() / 1000);
   if (typeof payload.exp !== 'number' || payload.exp <= now) return null;
   if (typeof payload.nbf === 'number' && payload.nbf > now + 60) return null;
-  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!audiences.includes(audience)) return null;
+  const tokenAudiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!audiences.some((audience) => tokenAudiences.includes(audience))) return null;
 
   let keys: Map<string, CryptoKey>;
   try {

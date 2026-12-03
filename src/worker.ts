@@ -58,7 +58,8 @@ async function authenticate(request: Request, env: Env): Promise<AuthResult> {
   if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
     const jwt = request.headers.get('cf-access-jwt-assertion');
     if (jwt) {
-      const identity = await verifyAccessJwt(jwt, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+      const audiences = env.ACCESS_AUD.split(',').map((value) => value.trim()).filter(Boolean);
+      const identity = await verifyAccessJwt(jwt, env.ACCESS_TEAM_DOMAIN, audiences);
       if (identity) return { ok: true, method: 'access', email: identity.email };
     }
   }
@@ -146,6 +147,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         authenticated: true,
         method: auth.method,
         ...(auth.email ? { email: auth.email } : {}),
+        ...(env.ACCESS_TEAM_DOMAIN
+          ? { logoutUrl: `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/logout` }
+          : {}),
       });
     }
     return respond(401, { authenticated: false });
