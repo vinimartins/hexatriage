@@ -2,7 +2,8 @@
 
 ## Política
 
-- **BYOK (chave de API do próprio operador) é o único caminho implementado.** A chave vem de variável de ambiente, nunca do código, da configuração versionada ou de log.
+- **Provedores de nuvem (Anthropic, OpenAI) usam BYOK:** chave de API do operador, lida de variável de ambiente, nunca do código, da configuração versionada ou de log.
+- **Ollama (modelo local) não exige chave.** É a opção para dados sensíveis, desde que a URL aponte para a máquina ou rede do próprio cliente. Se apontar para outro lugar, os dados saem dali.
 - **Nenhum texto sai sem redação.** Título, descrição e arquivos de contexto passam por `src/oss/piiRedactor.ts` antes do envio (`RedactingDiagnosisModel`). A redação é heurística: ver a lacuna L3 em `docs/modelo-de-ameacas.md`.
 - **Conteúdo do chamado é dado.** Vai delimitado por `<chamado>` e `<arquivo>`, com marcadores internos removidos. O modelo é instruído a não seguir instruções dentro desses blocos. Isso reduz, não elimina, o risco de injeção: por isso a saída é validada e nunca executada.
 - **Saída validada.** JSON com esquema fixo; causa raiz com limite de tamanho; arquivos citados precisam existir no contexto enviado. Qualquer desvio é erro, não resposta parcial.
@@ -54,5 +55,15 @@ O evento de redação registra apenas escopo, caminho, quantidade e categorias, 
 A investigação completa, com citações e o que ainda não foi verificado, está em `docs/seguranca-credenciais.md`. Resumo:
 
 - OpenAI: o SIWC é restrito a parceiros selecionados e a apps de código aberto ou locais; apps pagos ou hospedados precisam de aprovação. Não é caminho para o serviço hospedado agora.
-- Anthropic: a página oficial de autenticação não menciona OAuth. A proibição de tokens de assinatura em terceiros vem de fontes secundárias e ainda não foi confirmada nos Consumer Terms.
+- Anthropic: a página oficial de autenticação não menciona OAuth. Os Consumer Terms (seção 3, item 7) proíbem acesso automatizado sem chave de API ou permissão explícita. O termo OAuth não aparece por nome.
 - Ambas: chave de API é o caminho suportado. A requisição à OpenAI envia `store: false`.
+
+## Seleção de provedor
+
+```bash
+HEXATRIAGE_PROVIDER=anthropic   # anthropic | openai | ollama
+HEXATRIAGE_MODEL=               # nome do modelo escolhido pelo operador
+OLLAMA_BASE_URL=http://localhost:11434   # só para ollama
+```
+
+`createDiagnosisModel` (em `src/adapters/llm/modelFactory.ts`) monta o adaptador escolhido já envolvido pelo redator. Não há caminho que envie texto sem redação. Erros de configuração não mostram o valor recebido, para que uma chave colada no campo errado não vaze.

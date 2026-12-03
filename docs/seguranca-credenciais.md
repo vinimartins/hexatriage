@@ -8,7 +8,7 @@ Data da verificação: 3 de dezembro de 2026. Fontes marcadas como **secundária
 
 1. **Chave de API (BYOK) é o caminho suportado para Anthropic e OpenAI.** Foi o que o produto implementou.
 2. **OAuth com assinatura do usuário (ChatGPT Plus/Pro) é restrito pela OpenAI.** A própria documentação limita o recurso a parceiros selecionados e a apps de código aberto ou executados localmente. Apps pagos ou hospedados remotamente precisam de aprovação por formulário de interesse. Não é um caminho disponível para o serviço hospedado agora.
-3. **A Anthropic não documenta OAuth para apps de terceiros.** A página oficial de autenticação não menciona OAuth. A proibição de tokens de assinatura (Pro/Max) em ferramentas de terceiros aparece apenas em fontes secundárias, e os Consumer Terms, que a regulam, não foram lidos.
+3. **A Anthropic não documenta OAuth para apps de terceiros.** A página oficial de autenticação não menciona OAuth. Os Consumer Terms (seção 3, item 7, lidos em 3 de dezembro de 2026) proíbem acesso automatizado aos serviços de consumo sem chave de API ou permissão explícita. Isso sustenta a decisão, mas o termo "OAuth" não aparece nesse documento.
 4. **Os provedores não treinam com dados da API por padrão.** Mas mantêm registros de abuso por até 30 dias (OpenAI) e tratam retenção no DPA (Anthropic). Retenção zero exige contrato ou aprovação.
 5. **O acesso ao GitHub deve ser feito por GitHub App com permissões mínimas**, com tokens de instalação que expiram em 1 hora.
 
@@ -16,7 +16,7 @@ Data da verificação: 3 de dezembro de 2026. Fontes marcadas como **secundária
 
 ### OpenAI: "Sign in with ChatGPT" (SIWC)
 
-Fonte primária: `https://developers.openai.com/siwc/llms-full.txt` (lida parcialmente: cerca de 80 mil de 227 mil caracteres; o restante não foi lido).
+Fonte primária: `https://developers.openai.com/siwc/llms-full.txt` (227 mil caracteres). Lidos de forma verbatim: de 0 a 80 mil e de 170 mil ao fim. O trecho de 80 mil a 170 mil não foi lido de forma verbatim: a leitura desse trecho veio resumida pelo agente e não é confiável.
 
 - **Elegibilidade (citação literal):** "Sign in with ChatGPT is currently available to selected commercial partners through a limited trial." e "ChatGPT plan usage is available to all open-source partners and selected private clients."
 - **Apps pagos ou hospedados:** "If you're interested in offering it in a paid or remotely hosted app, complete the interest form." Ou seja, o serviço hospedado pago não tem acesso direto.
@@ -24,11 +24,11 @@ Fonte primária: `https://developers.openai.com/siwc/llms-full.txt` (lida parcia
   - Identidade: `openid profile email`. Citação: "Identity scopes don't grant access to ChatGPT conversations or OpenAI API resources."
   - Uso do plano: `offline_access resource.invoke chatgpt.tokens.use.direct`. Citação: "It doesn't grant access to the user's API key or conversations."
 - **Escopos registrados:** "A client's registered scopes define the maximum that it may request; they aren't granted automatically."
-- **Cobrança:** "Eligible ChatGPT Plus and Pro users can use their ChatGPT plan for AI requests in participating apps." O custo recai sobre o plano do usuário, e o limite de cinco horas é compartilhado entre apps.
-- **Retenção (resumo, não citação):** as requisições de inferência devem usar `store: false` e `stream: true`.
+- **Cobrança:** "Eligible ChatGPT Plus and Pro users can use their ChatGPT plan for AI requests in participating apps." Essa é a única frase sobre cobrança lida de forma verbatim. Limites de uso e o comportamento ao atingi-los não foram confirmados.
+- **Retenção:** nenhum prazo de retenção aparece no trecho final lido de forma verbatim (170 mil a 227 mil). Nesse trecho também não há menção a `resource.invoke`, a apps pagos nem a repasse de token a terceiros.
 - **Cadastro:** URL de callback exata, revisão pela OpenAI e publicação antes de usuários externos.
 
-**Limite desta leitura:** o restante do documento (cerca de 47 mil caracteres) não foi lido. Algumas informações acima vêm de resumo do agente de leitura, marcadas como tal. Antes de qualquer decisão sobre SIWC, ler o trecho final e confirmar na página.
+**Limite desta leitura:** o trecho de 80 mil a 170 mil caracteres ainda não foi lido de forma verbatim. Ele pode conter regras de cobrança, retenção e `resource.invoke`. Antes de decidir qualquer uso do SIWC, ler esse trecho e confirmar na página.
 
 ### OpenAI: controles de dados da API
 
@@ -47,7 +47,7 @@ Fonte primária: `https://www.anthropic.com/legal/commercial-terms` (página com
 - **Treinamento:** "Anthropic may not train models on Customer Content from Services."
 - **Retenção:** os termos não fixam prazo; remetem ao Data Processing Addendum (DPA), que **não foi lido**. A eliminação de informação confidencial ocorre "promptly upon request", com exceções para lei e backups automáticos.
 - **Revenda:** o cliente não pode "resell the Services except as expressly approved by Anthropic", mas pode "power products and services Customer makes available to its own customers and end users".
-- **Consumidor:** "Services under these Terms are not for consumer use. Our consumer offerings (e.g., Claude.ai) are governed by our Consumer Terms of Service instead." Os Consumer Terms **não foram lidos**.
+- **Consumidor:** "Services under these Terms are not for consumer use. Our consumer offerings (e.g., Claude.ai) are governed by our Consumer Terms of Service instead."
 - **Responsabilidade do cliente:** o cliente responde por tudo que ocorre na sua conta e deve notificar usuários de que saídas do modelo não devem ser tomadas como verdade sem verificação.
 
 ### Anthropic: autenticação
@@ -76,7 +76,7 @@ Fontes primárias: páginas de autenticação de GitHub Apps (instalação, chav
 
 - **Somente chave de API (BYOK).** Nenhum OAuth de assinatura até haver aprovação formal do provedor e revisão jurídica.
 - **Hoje:** chave lida de variável de ambiente do processo do operador. Nunca em arquivo versionado, log, banco ou resposta de API.
-- **Para o serviço hospedado (quando existir):** chave cifrada em repouso com envelope encryption (chave mestra no KMS do provedor de nuvem), por cliente, nunca devolvida à interface, com registro de uso e possibilidade de revogação imediata. Nada disso está implementado ainda; a implementação atual serve apenas à instalação self-hosted.
+- **Para o serviço hospedado (quando existir):** chave cifrada em repouso com envelope encryption (chave mestra no KMS do provedor de nuvem), por cliente, nunca devolvida à interface, com registro de uso e possibilidade de revogação imediata. Implementado: primitivo de cofre com AES-256-GCM, amarrado ao tenant (`src/adapters/security/keyVault.ts`). Pendente: persistência real, chave-mestra em KMS, registro de uso e revogação pela interface.
 - **Rotação:** o produto deve aceitar troca de chave sem reinício e orientar o operador a rotacionar periodicamente.
 - **Escopo mínimo:** para o diagnóstico, a chave não precisa de permissão administrativa. Chaves de administração da Anthropic não são usadas para chamar o modelo.
 
@@ -95,7 +95,7 @@ Fontes primárias: páginas de autenticação de GitHub Apps (instalação, chav
 
 - **Minimização:** enviar apenas o trecho do chamado e os arquivos citados no erro. Nunca o repositório inteiro.
 - **Redação antes do envio:** obrigatória, já implementada (`RedactingDiagnosisModel`). A redação é heurística (lacuna L3).
-- **Retenção no provedor:** o operador escolhe o provedor e deve conhecer a retenção dele. Para clientes com dados sensíveis, o produto deve permitir modelo local (Ollama) como opção.
+- **Retenção no provedor:** o operador escolhe o provedor e deve conhecer a retenção dele. Para clientes com dados sensíveis, o produto oferece modelo local (Ollama, `src/adapters/llm/localProvider.ts`), que usa o mesmo redator e não exige chave. Se a URL do Ollama apontar para outra máquina, os dados saem da máquina local.
 - **Requisições à OpenAI com `store: false`**, já implementado.
 - **Sem registro do conteúdo:** logs contêm contagens e identificadores, não texto de chamado nem código.
 
@@ -118,10 +118,10 @@ O produto deve, antes de pedir qualquer credencial, informar em linguagem simple
 
 | Item | Por que importa | Como verificar |
 | :--- | :--- | :--- |
-| Trecho final do SIWC (cerca de 47 mil caracteres) | Pode conter regras de retenção, `resource.invoke` e cobrança | Ler a página completa ou pedir ao agente de leitura o trecho final |
+| Trecho de 80 mil a 170 mil do SIWC | Pode conter regras de retenção, `resource.invoke` e cobrança | Ler esse trecho de forma verbatim (o trecho final, de 170 mil a 227 mil, já foi lido e não as contém) |
 | DPA da Anthropic | Define retenção e suboperadores | Ler o DPA no site oficial da Anthropic |
-| Consumer Terms da Anthropic | Regula o uso de assinatura (Pro/Max) por terceiros | Ler a página oficial dos Consumer Terms |
-| Proibição de OAuth de assinatura pela Anthropic | Hoje só em fontes secundárias | Confirmar na página oficial de termos ou de OAuth |
+| Consumer Terms da Anthropic | Lidos em 3 de dezembro de 2026: proíbem acesso automatizado sem chave de API | Concluído nesta etapa |
+| Proibição explícita de OAuth de assinatura pela Anthropic | Não aparece nos Consumer Terms nem na página de autenticação; a regra de acesso automatizado aparece | Confirmar com a Anthropic |
 | Escopo `chatgpt.tokens.use.direct` | Uma fonte aponta inconsistência entre a documentação e o metadado de descoberta | Consultar o endpoint de descoberta oficial da OpenAI |
 | Quem pode instalar a GitHub App | Define a responsabilidade pela concessão de acesso | Consultar a documentação de organizações e a política do cliente |
 | Retenção e ZDR da Anthropic | Não confirmada na página de comércio | Confirmar no DPA e com o time comercial da Anthropic |

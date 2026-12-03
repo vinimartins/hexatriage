@@ -9,7 +9,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 | Decisão | Premissa adotada | Efeito se mudar |
 | :--- | :--- | :--- |
 | 1. Modelo de negócio | Open source (Apache-2.0); serviço hospedado como opção futura | Fase 5 |
-| 2. Provedor de modelo | Local (Ollama) como padrão; BYOK opcional | Fase 2 |
+| 2. Provedor de modelo | Anthropic ou OpenAI via BYOK, por escolha do usuário; Ollama local como opção para dados sensíveis | Fase 2 |
 | 3. Fonte de chamados | Conectores MCP genéricos; nenhum sistema específico no código | Fase 1 e 5 |
 | 4. Escrita de volta | Somente leitura | Fase 4 |
 | 5. Piloto | Não definido: aguardando time e chamados reais | Gate 1 e Gate 4 |
@@ -60,4 +60,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Provedor: Anthropic e OpenAI, somente BYOK (chave de API do operador). OAuth não implementado: a Anthropic proíbe OAuth de assinatura em terceiros, e o escopo da OpenAI não foi verificado na fonte oficial (`docs/modelos.md`).
 - Redação de PII obrigatória antes de qualquer envio, com testes de vazamento.
 - Saída validada por esquema; arquivos citados precisam existir no contexto.
-- 99 testes passando. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
+- Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
+- Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
+- Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
+- 116 testes passando, com checagem de tipos. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
