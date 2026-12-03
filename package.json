@@ -17,6 +17,7 @@
     "start": "tsx src/engine/server.ts",
     "conector:check": "tsx cli/conector-check.ts",
     "triagem": "tsx cli/triagem.ts",
+    "avaliar": "tsx cli/avaliar-diagnostico.ts",
     "dev:worker": "npx wrangler dev",
     "deploy": "npm run build && npx wrangler deploy",
     "db:migrate:local": "npx wrangler d1 execute hexatriage --local --file=./migrations/0001_init.sql",

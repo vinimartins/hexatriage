@@ -51,7 +51,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 ## Próximos passos, em ordem
 
 1. Definir o piloto: time, quantidade de chamados e regra de anonimização. Destrava G1.
-2. Escolher o provedor de modelo e preparar 10 casos de causa conhecida. Destrava G2.
+2. Escolher o provedor de modelo com chave configurada e rodar `npm run avaliar`. O conjunto de 10 casos sintéticos já existe (`evals/casos-sinteticos.json`) e o comando já foi testado com modelo indisponível. Falta só a execução com um modelo real, que destrava G2.
 3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
 4. Operador configura o limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry` (lacuna L1).
 
