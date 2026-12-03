@@ -81,6 +81,7 @@ test('provedor OpenAI usa Bearer e pede saída em objeto JSON', async () => {
   assert.equal(captured[0].url, 'https://api.openai.com/v1/chat/completions');
   assert.equal((captured[0].init.headers as Record<string, string>).authorization, `Bearer ${FAKE_KEY}`);
   assert.deepEqual(JSON.parse(String(captured[0].init.body)).response_format, { type: 'json_object' });
+  assert.equal(JSON.parse(String(captured[0].init.body)).store, false);
 });
 
 test('erro do provedor não ecoa o corpo da resposta nem a chave', async () => {

@@ -98,6 +98,7 @@ export class OpenAiDiagnosisModel extends BaseProvider {
       body: JSON.stringify({
         model: this.options.model,
         max_completion_tokens: this.maxOutputTokens,
+        store: false,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },

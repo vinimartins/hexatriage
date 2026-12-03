@@ -48,3 +48,11 @@ O evento de redação registra apenas escopo, caminho, quantidade e categorias, 
 - Apenas diagnóstico (RCA). Geração de patch continua na Fase 3.
 - Sem conjunto de avaliação: a qualidade do diagnóstico ainda não foi medida (Gate 2 em `docs/status-do-plano.md`).
 - Testes usam `fetch` falso. Nenhuma chamada real foi feita, porque não há chave de API configurada neste ambiente.
+
+## Atualização com fontes primárias
+
+A investigação completa, com citações e o que ainda não foi verificado, está em `docs/seguranca-credenciais.md`. Resumo:
+
+- OpenAI: o SIWC é restrito a parceiros selecionados e a apps de código aberto ou locais; apps pagos ou hospedados precisam de aprovação. Não é caminho para o serviço hospedado agora.
+- Anthropic: a página oficial de autenticação não menciona OAuth. A proibição de tokens de assinatura em terceiros vem de fontes secundárias e ainda não foi confirmada nos Consumer Terms.
+- Ambas: chave de API é o caminho suportado. A requisição à OpenAI envia `store: false`.
