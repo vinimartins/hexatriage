@@ -19,4 +19,4 @@ enabled = true
 
 [vars]
 ACCESS_TEAM_DOMAIN = "SUA_EQUIPE.cloudflareaccess.com"
-ACCESS_AUD = "SEU_AUD_DO_ACCESS,SEU_AUD_DO_ACCESS"
+ACCESS_AUD = "SEU_AUD_DO_ACCESS"

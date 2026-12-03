@@ -70,4 +70,4 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Decisão: D1, por já estar no projeto e ser gratuito no volume previsto. Supabase fica bloqueado pelo limite de dois projetos gratuitos da conta.
 - Feito: migração `migrations/0002_chaves_api.sql` (somente texto cifrado, provedores `anthropic` e `openai`) e adaptador `D1KeyRecordStore`, testado contra SQLite local com a mesma interface do D1.
 - Não feito: a migração não foi aplicada no D1 remoto. Isso exige decisão do operador, porque o banco `hexatriage` do `wrangler.toml` pode já conter dados.
-- Pendência de higiene: o `wrangler.toml` tem identificadores de Access do domínio `SUA_EQUIPE`, que são do cliente piloto. Não devem estar num repositório open source.
+- Higiene: identificadores de Access e o ID do D1 foram substituídos por placeholders no `wrangler.toml`. Pendente: limpar o histórico do git, porque os valores antigos continuam nos commits do `main` e da tag `legacy/landing-2026` (ver decisão do titular).

@@ -16,7 +16,7 @@ test('pii-redactor masks CPF, CNPJ, email, JWT, DB URI, and AWS key without leav
   assert.equal(result.categoriesCount.API_KEY, 1);
 
   assert.equal(result.redactedText.includes('384.910.224-09'), false);
-  assert.equal(result.redactedText.includes('SENHA_REMOVIDA'), false);
+  assert.equal(result.redactedText.includes('SENHA_FICTICIA'), false);
   assert.equal(result.redactedText.includes('AKIAIOSFODNN7EXAMPLE'), false);
   assert.ok(result.redactedText.includes('[REDACTED:CPF]'));
   assert.ok(result.redactedText.includes('[REDACTED:DB_URI]'));

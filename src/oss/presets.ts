@@ -94,7 +94,7 @@ tenant_cnpj=12.345.678/0001-90
 cliente_cpf=384.910.224-09
 contato=mariana.silva@cliente-corp.com.br
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfOTAxIn0.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
-db_url=postgresql://svc_prod:SENHA_REMOVIDA@db.internal:5432/piloto_prod
+db_url=postgresql://usuario_exemplo:SENHA_FICTICIA@db.exemplo.local:5432/banco_exemplo
 aws_key=AKIAIOSFODNN7EXAMPLE`;
 
 export const DEFAULT_PR_EVIDENCE_INPUT: PrEvidenceInput = {
