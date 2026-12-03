@@ -54,3 +54,10 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 2. Escolher o provedor de modelo e preparar 10 casos de causa conhecida. Destrava G2.
 3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
 4. Operador configura o limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry` (lacuna L1).
+
+## Atualização: Fase 2 parcial (provedor)
+
+- Provedor: Anthropic e OpenAI, somente BYOK (chave de API do operador). OAuth não implementado: a Anthropic proíbe OAuth de assinatura em terceiros, e o escopo da OpenAI não foi verificado na fonte oficial (`docs/modelos.md`).
+- Redação de PII obrigatória antes de qualquer envio, com testes de vazamento.
+- Saída validada por esquema; arquivos citados precisam existir no contexto.
+- 99 testes passando. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
