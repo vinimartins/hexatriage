@@ -67,3 +67,14 @@ OLLAMA_BASE_URL=http://localhost:11434   # só para ollama
 ```
 
 `createDiagnosisModel` (em `src/adapters/llm/modelFactory.ts`) monta o adaptador escolhido já envolvido pelo redator. Não há caminho que envie texto sem redação. Erros de configuração não mostram o valor recebido, para que uma chave colada no campo errado não vaze.
+
+## Modelos gratuitos do OpenCode Zen: política de dados
+
+Verificado em 3 de dezembro de 2026 em `https://opencode.ai/docs/zen` (seção Privacy) e `https://opencode.ai/legal/privacy-policy`.
+
+- **Usados para treinar, durante o período gratuito:** Big Pickle, Tidepool Alpha Free, Seaglass Alpha Free, Iceman Free, Flint 40B Free. Nesses, "collected data may be used to improve the model" (ou versão equivalente).
+- **Logados para uso da NVIDIA:** Nemotron 3.5 Lightning Free e Nemotron 3.5 Super VL Free. A própria documentação marca "Trial use only — do not submit personal or confidential data".
+- **Zero retenção declarada pelo provedor, sem treino:** DeepSeek V4.1 Flash Free e Hy4 flash Free.
+- **Não verificado:** a política do próprio Zen sobre retenção de prompts; a documentação remete a cada provedor. O plano Go tem política própria, não lida.
+
+Regra: nenhum chamado real vai para modelo gratuito sem que o titular dos dados aceite os termos desse modelo. Até lá, só chamados sintéticos.
