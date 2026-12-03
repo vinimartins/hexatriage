@@ -35,7 +35,7 @@ interface IncidentListResponse {
   limit: number;
 }
 
-const TOKEN_STORAGE_KEY = 'hexatriage-admin-token';
+type SessionState = 'checking' | 'anonymous' | 'authenticated';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -57,8 +57,9 @@ function levelClass(level: string): string {
 }
 
 export function IncidentInbox() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? '');
+  const [session, setSession] = useState<SessionState>('checking');
   const [tokenDraft, setTokenDraft] = useState('');
+  const [connecting, setConnecting] = useState(false);
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [data, setData] = useState<IncidentListResponse | null>(null);
@@ -73,7 +74,29 @@ export function IncidentInbox() {
   }, [query]);
 
   useEffect(() => {
-    if (!token) return;
+    let active = true;
+    const checkSession = async () => {
+      try {
+        const response = await fetch('/api/session', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (active) setSession(response.ok ? 'authenticated' : 'anonymous');
+      } catch {
+        if (active) {
+          setSession('anonymous');
+          setError('API indisponível. Verifique se o receiver está no ar.');
+        }
+      }
+    };
+    void checkSession();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (session !== 'authenticated') return;
     let active = true;
 
     const loadIncidents = async () => {
@@ -82,15 +105,14 @@ export function IncidentInbox() {
         const params = new URLSearchParams({ limit: '50' });
         if (activeQuery) params.set('q', activeQuery);
         const response = await fetch(`/api/incidents?${params.toString()}`, {
-          headers: { authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
           cache: 'no-store',
         });
         if (response.status === 401) {
-          sessionStorage.removeItem(TOKEN_STORAGE_KEY);
           if (active) {
-            setToken('');
+            setSession('anonymous');
             setData(null);
-            setError('Token inválido ou expirado. Informe o token de acesso novamente.');
+            setError('Sessão expirada. Informe o token novamente para continuar.');
           }
           return;
         }
@@ -106,7 +128,7 @@ export function IncidentInbox() {
           );
         }
       } catch {
-        if (active) setError('API local indisponível. Verifique se o receiver está em execução.');
+        if (active) setError('API indisponível. Verifique se o receiver está em execução.');
       } finally {
         if (active) setLoading(false);
       }
@@ -118,30 +140,54 @@ export function IncidentInbox() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [token, activeQuery, refreshKey]);
+  }, [session, activeQuery, refreshKey]);
 
   const selectedIncident = useMemo(
     () => data?.items.find((incident) => incident.sourceEventId === selectedId),
     [data, selectedId]
   );
 
-  const connect = (event: FormEvent<HTMLFormElement>) => {
+  const connect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = tokenDraft.trim();
     if (value.length < 32) {
       setError('O token deve ter pelo menos 32 caracteres.');
       return;
     }
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, value);
-    setError('');
-    setData(null);
-    setToken(value);
-    setTokenDraft('');
+    setConnecting(true);
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: value }),
+      });
+      if (response.status === 401) {
+        setError('Token inválido. Confira o valor e tente novamente.');
+        return;
+      }
+      if (!response.ok) {
+        setError('Não foi possível abrir a sessão. Tente novamente.');
+        return;
+      }
+      setError('');
+      setData(null);
+      setTokenDraft('');
+      setSession('authenticated');
+    } catch {
+      setError('API indisponível. Verifique se o receiver está em execução.');
+    } finally {
+      setConnecting(false);
+    }
   };
 
-  const disconnect = () => {
-    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    setToken('');
+  const disconnect = async () => {
+    try {
+      await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // A sessão local é encerrada mesmo se a rede falhar.
+    }
+    setSession('anonymous');
     setData(null);
     setSelectedId('');
     setError('');
@@ -166,10 +212,10 @@ export function IncidentInbox() {
               <h1 className="text-lg font-semibold">Inbox de incidentes</h1>
             </div>
           </div>
-          {token && (
+          {session === 'authenticated' && (
             <button
               type="button"
-              onClick={disconnect}
+              onClick={() => void disconnect()}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -180,17 +226,22 @@ export function IncidentInbox() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        {!token ? (
+        {session === 'checking' ? (
+          <div className="mx-auto mt-20 max-w-lg text-center">
+            <RefreshCw className="mx-auto h-6 w-6 animate-spin text-slate-400" aria-hidden="true" />
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Verificando sessão…</p>
+          </div>
+        ) : session === 'anonymous' ? (
           <section className="mx-auto mt-12 max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0F1524] sm:p-8">
             <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 className="text-xl font-semibold">Acesso protegido</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Informe o token administrativo configurado no servidor. Ele fica somente nesta
-              sessão do navegador.
+              Informe o token administrativo uma única vez. O servidor cria uma sessão assinada
+              que fica no seu navegador por 30 dias — depois disso, basta repetir o login.
             </p>
-            <form onSubmit={connect} className="mt-6 space-y-3">
+            <form onSubmit={(event) => void connect(event)} className="mt-6 space-y-3">
               <label htmlFor="admin-token" className="block text-sm font-medium">
                 Token de acesso
               </label>
@@ -206,14 +257,15 @@ export function IncidentInbox() {
               {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>}
               <button
                 type="submit"
-                className="w-full rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                disabled={connecting}
+                className="w-full rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-60"
               >
-                Conectar à inbox
+                {connecting ? 'Entrando…' : 'Entrar na inbox'}
               </button>
             </form>
             <p className="mt-5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              A API exige TLS quando acessada fora do computador local. Não compartilhe este token
-              nem use um token curto.
+              A sessão é um cookie HttpOnly assinado com o token; ele não é legível pelo JavaScript
+              da página. Não compartilhe o token e use sempre HTTPS fora do computador local.
             </p>
           </section>
         ) : (
@@ -269,7 +321,7 @@ export function IncidentInbox() {
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   Proteção
                 </div>
-                <p className="mt-2 text-sm font-medium">Token + assinatura Sentry</p>
+                <p className="mt-2 text-sm font-medium">Sessão assinada + Sentry</p>
               </div>
             </section>
 
@@ -401,8 +453,8 @@ export function IncidentInbox() {
             </section>
 
             <p className="mt-5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              O token fica em sessionStorage apenas nesta aba e é removido ao sair. Use a inbox por
-              HTTPS fora de localhost.
+              A sessão fica em um cookie HttpOnly por 30 dias e é encerrada ao clicar em Sair. Use a
+              inbox por HTTPS fora de localhost.
             </p>
           </>
         )}

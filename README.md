@@ -12,7 +12,7 @@ O código está sob Apache-2.0. Nenhum modelo é chamado e nenhum arquivo do rep
 - `redact`: imprime ao stdout uma versão com alguns padrões conhecidos mascarados; não modifica o arquivo original.
 - `evidence`: formata um relatório a partir de JSON explícito do usuário; não valida a veracidade das alegações.
 - Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL (Node.js) ou D1 (Cloudflare Workers) e remove duplicatas mesmo após reiniciar.
-- Inbox em `/app`: busca incidentes, apresenta detalhes e stack frames; exige token administrativo.
+- Inbox em `/app`: login com o token administrativo uma única vez, sessão em cookie `HttpOnly` assinado por 30 dias, busca de incidentes e detalhes com stack frames.
 - API: `GET /api/healthz`, `GET /api/incidents` e `GET /api/incidents/:eventId`.
 
 O receiver aceita somente `event_alert` com `action: triggered`; outros recursos ou ações não são ingeridos.
@@ -34,7 +34,7 @@ npm run verify
 npm start
 ```
 
-Abra `http://127.0.0.1:8787/app`, informe o token administrativo e configure no Sentry um issue alert para `https://SEU_HOST/webhooks/sentry`. O listener local aceita somente loopback por padrão. Para receber eventos externos, publique atrás de um proxy HTTPS com controles de rede.
+Abra `http://127.0.0.1:8787/app`, entre com o token administrativo (a sessão fica salva por 30 dias; use **Sair** para encerrar) e configure no Sentry um issue alert para `https://SEU_HOST/webhooks/sentry`. O listener local aceita somente loopback por padrão. Para receber eventos externos, publique atrás de um proxy HTTPS com controles de rede.
 
 ### Deploy 24/7 na Cloudflare Workers + D1 (plano gratuito)
 
@@ -51,7 +51,7 @@ npx wrangler secret put SENTRY_CLIENT_SECRET --name hexatriage
 npx wrangler secret put HEXATRIAGE_ADMIN_TOKEN --name hexatriage
 ```
 
-O deploy imprime uma URL como `https://hexatriage.SEU_SUBDOMINIO.workers.dev`. Configure a Internal Integration do Sentry com `https://.../webhooks/sentry` e marque **Alert Action**. A inbox fica em `https://.../app` e usa o mesmo `HEXATRIAGE_ADMIN_TOKEN`.
+O deploy imprime uma URL como `https://hexatriage.SEU_SUBDOMINIO.workers.dev`. Configure a Internal Integration do Sentry com `https://.../webhooks/sentry` e marque **Alert Action**. A inbox fica em `https://.../app`: informe o `HEXATRIAGE_ADMIN_TOKEN` uma vez e o navegador mantém a sessão por 30 dias. A API também aceita `Authorization: Bearer $HEXATRIAGE_ADMIN_TOKEN` para automações.
 
 Para testar o Worker localmente:
 

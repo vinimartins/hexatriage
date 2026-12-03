@@ -4,6 +4,15 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { IncidentStore } from './incidentStore';
 import {
+  constantTimeEqual,
+  readCookie,
+  SESSION_COOKIE,
+  sessionCookie,
+  SESSION_TTL_SECONDS,
+  signSession,
+  verifySession,
+} from './session';
+import {
   normalizeSentryIssueAlert,
   SentryWebhookError,
 } from './sentryWebhook';
@@ -19,14 +28,48 @@ export interface SentryWebhookServerOptions {
 function respond(
   response: ServerResponse,
   statusCode: number,
-  body: object
+  body: object,
+  headers: Record<string, string> = {}
 ): void {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
+    ...headers,
   });
   response.end(JSON.stringify(body));
+}
+
+function readJsonBody(request: IncomingMessage, maxBodyBytes: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on('data', (chunk: Buffer | string) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += buffer.length;
+      if (size > maxBodyBytes) {
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(buffer);
+    });
+    request.on('end', () => {
+      if (size > maxBodyBytes) {
+        reject(new SentryWebhookError('Payload excede o limite permitido.', 413));
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks, size).toString('utf8')));
+      } catch {
+        reject(new SentryWebhookError('Payload JSON inválido.', 400));
+      }
+    });
+    request.on('error', () => reject(new SentryWebhookError('Não foi possível ler o payload.', 400)));
+  });
+}
+
+function requestIsHttps(request: IncomingMessage): boolean {
+  return request.headers['x-forwarded-proto'] === 'https';
 }
 
 function readRawBody(request: IncomingMessage, maxBodyBytes: number): Promise<Buffer> {
@@ -92,6 +135,61 @@ export function createSentryWebhookServer({
       }
       return;
     }
+    if (requestPath === '/api/login' && request.method === 'POST') {
+      const contentType = request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+      if (contentType !== 'application/json') {
+        request.resume();
+        respond(response, 415, { error: 'Content-Type application/json obrigatório.' });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request, maxBodyBytes);
+        const token =
+          body && typeof body === 'object' && !Array.isArray(body) &&
+          typeof (body as { token?: unknown }).token === 'string'
+            ? (body as { token: string }).token
+            : '';
+        if (!constantTimeEqual(token, adminToken)) {
+          respond(response, 401, { error: 'Token de acesso inválido.' });
+          return;
+        }
+        const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+        const value = await signSession(adminToken, expiresAt);
+        respond(
+          response,
+          200,
+          { authenticated: true, expiresAt },
+          {
+            'set-cookie': sessionCookie(value, SESSION_TTL_SECONDS, requestIsHttps(request)),
+          }
+        );
+      } catch (error) {
+        if (error instanceof SentryWebhookError) {
+          respond(response, error.statusCode, { error: error.message });
+        } else {
+          respond(response, 400, { error: 'Payload JSON inválido.' });
+        }
+      }
+      return;
+    }
+    if (requestPath === '/api/logout' && request.method === 'POST') {
+      respond(
+        response,
+        200,
+        { authenticated: false },
+        { 'set-cookie': sessionCookie('', 0, requestIsHttps(request)) }
+      );
+      return;
+    }
+    if (requestPath === '/api/session' && request.method === 'GET') {
+      const cookie = readCookie(request.headers.cookie, SESSION_COOKIE);
+      if (await verifySession(cookie, adminToken)) {
+        respond(response, 200, { authenticated: true });
+      } else {
+        respond(response, 401, { authenticated: false });
+      }
+      return;
+    }
     if (requestPath?.startsWith('/api/incidents')) {
       const authorization = request.headers.authorization;
       const suppliedToken =
@@ -99,10 +197,11 @@ export function createSentryWebhookServer({
           ? Buffer.from(authorization.slice('Bearer '.length))
           : Buffer.alloc(0);
       const expectedToken = Buffer.from(adminToken);
-      if (
-        suppliedToken.length !== expectedToken.length ||
-        !timingSafeEqual(suppliedToken, expectedToken)
-      ) {
+      const bearerValid =
+        suppliedToken.length === expectedToken.length &&
+        timingSafeEqual(suppliedToken, expectedToken);
+      const cookie = readCookie(request.headers.cookie, SESSION_COOKIE);
+      if (!bearerValid && !(await verifySession(cookie, adminToken))) {
         response.setHeader('www-authenticate', 'Bearer realm="hexatriage"');
         respond(response, 401, { error: 'Token de acesso inválido ou ausente.' });
         return;

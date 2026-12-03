@@ -1,6 +1,15 @@
 import { Buffer } from 'node:buffer';
 import { createD1IncidentStore } from './engine/d1IncidentStore';
 import {
+  constantTimeEqual,
+  readCookie,
+  SESSION_COOKIE,
+  sessionCookie,
+  SESSION_TTL_SECONDS,
+  signSession,
+  verifySession,
+} from './engine/session';
+import {
   normalizeSentryIssueAlert,
   SentryWebhookError,
 } from './engine/sentryWebhook';
@@ -30,17 +39,21 @@ function respond(
   });
 }
 
-function authorized(request: Request, adminToken: string): boolean {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function sessionAuthorized(request: Request, adminToken: string): Promise<boolean> {
+  return verifySession(readCookie(request.headers.get('cookie'), SESSION_COOKIE), adminToken);
+}
+
+async function authorized(request: Request, adminToken: string): Promise<boolean> {
   if (!adminToken) return false;
   const authorization = request.headers.get('authorization');
-  if (!authorization?.startsWith('Bearer ')) return false;
-  const supplied = authorization.slice('Bearer '.length);
-  if (supplied.length !== adminToken.length) return false;
-  let difference = 0;
-  for (let index = 0; index < supplied.length; index += 1) {
-    difference |= supplied.charCodeAt(index) ^ adminToken.charCodeAt(index);
+  if (authorization?.startsWith('Bearer ')) {
+    return constantTimeEqual(authorization.slice('Bearer '.length), adminToken);
   }
-  return difference === 0;
+  return sessionAuthorized(request, adminToken);
 }
 
 async function readRawBody(request: Request): Promise<Buffer> {
@@ -69,8 +82,51 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
   }
 
+  if (requestPath === '/api/login' && request.method === 'POST') {
+    const contentType = request.headers
+      .get('content-type')
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase();
+    if (contentType !== 'application/json') {
+      return respond(415, { error: 'Content-Type application/json obrigatório.' });
+    }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return respond(400, { error: 'Payload JSON inválido.' });
+    }
+    const token = isRecord(body) && typeof body.token === 'string' ? body.token : '';
+    if (!env.HEXATRIAGE_ADMIN_TOKEN || !constantTimeEqual(token, env.HEXATRIAGE_ADMIN_TOKEN)) {
+      return respond(401, { error: 'Token de acesso inválido.' });
+    }
+    const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+    const value = await signSession(env.HEXATRIAGE_ADMIN_TOKEN, expiresAt);
+    return respond(
+      200,
+      { authenticated: true, expiresAt },
+      { 'set-cookie': sessionCookie(value, SESSION_TTL_SECONDS, url.protocol === 'https:') }
+    );
+  }
+
+  if (requestPath === '/api/logout' && request.method === 'POST') {
+    return respond(
+      200,
+      { authenticated: false },
+      { 'set-cookie': sessionCookie('', 0, url.protocol === 'https:') }
+    );
+  }
+
+  if (requestPath === '/api/session' && request.method === 'GET') {
+    if (await authorized(request, env.HEXATRIAGE_ADMIN_TOKEN)) {
+      return respond(200, { authenticated: true });
+    }
+    return respond(401, { authenticated: false });
+  }
+
   if (requestPath.startsWith('/api/incidents')) {
-    if (!authorized(request, env.HEXATRIAGE_ADMIN_TOKEN)) {
+    if (!(await authorized(request, env.HEXATRIAGE_ADMIN_TOKEN))) {
       return respond(
         401,
         { error: 'Token de acesso inválido ou ausente.' },
@@ -116,7 +172,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (request.method !== 'POST') {
       return respond(405, { error: 'Método não permitido.' }, { allow: 'POST' });
     }
-    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    const contentType = request.headers
+      .get('content-type')
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase();
     if (contentType !== 'application/json') {
       return respond(415, { error: 'Content-Type application/json obrigatório.' });
     }
