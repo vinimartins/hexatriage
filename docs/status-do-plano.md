@@ -90,3 +90,10 @@ Ainda falta, com adapters reais: GitHub App (criada pelo titular), sandbox isola
 - Integração (`src/adapters/integracao/`): fluxo completo com adaptadores reais e dublês de rede.
 
 Continua dependendo de algo real: a execução da sandbox com isolamento de verdade, a GitHub App (token de instalação), o modelo com chave ou saldo e a avaliação com casos reais (Gates 1 a 4).
+
+## Atualização: Gate 2 medido (sintético)
+
+- Modelo local: `qwen2.5-coder` via Ollama, sem envio de dados a terceiros.
+- Resultado no conjunto de 10 casos sintéticos: 8/10 (80%). Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.**
+- Falhas: `paginacao-ultima-pagina` e `promise-sem-await`.
+- Ainda falta: o mesmo teste com chamados reais anonimizados e causas confirmadas pelo time. Sem isso, o G2 não está validado para uso real.
