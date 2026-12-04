@@ -80,3 +80,13 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Adapters falsos em `src/testing/fakesTriagem.ts`; demonstração com `npm run simular`.
 
 Ainda falta, com adapters reais: GitHub App (criada pelo titular), sandbox isolada, modelo com chave ou saldo e avaliação com casos reais (Gates 1 a 4).
+
+## Peças resolvidas com mocks (sem execução real)
+
+- Parser da resposta de patch (`src/core/domain/patchOutput.ts`): JSON, caminhos só dentro do contexto, sem traversal, limites de tamanho, erros sem eco do conteúdo.
+- Porta de modelo com patch (`src/adapters/llm/patchPort.ts`): redação obrigatória antes do envio e parser antes do retorno.
+- Adaptador GitHub (`src/adapters/github/githubAdapter.ts`): leitura, branch, commit em árvore, PR com `draft: true` conferido na resposta. Sem rota de merge; token nunca em erro. O teste achou e corrigiu o uso de `%2F` em nomes de branch.
+- Adaptador de sandbox (`src/adapters/sandbox/sandboxRunner.ts`): workspace sempre removido, caminhos checados antes da escrita, saída limitada. As operações de disco e processo são injetadas.
+- Integração (`src/adapters/integracao/`): fluxo completo com adaptadores reais e dublês de rede.
+
+Continua dependendo de algo real: a execução da sandbox com isolamento de verdade, a GitHub App (token de instalação), o modelo com chave ou saldo e a avaliação com casos reais (Gates 1 a 4).
