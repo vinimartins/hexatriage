@@ -57,18 +57,29 @@ export function executarDocker(): DockerRunner {
       processo.stdout.on('data', acumular);
       processo.stderr.on('data', acumular);
       let expirou = false;
+      // Remove o container mesmo quando o docker run morreu antes de iniciá-lo
+      // (estado "Created"), caso em que o --rm não atua.
+      const removerContainer = () =>
+        new Promise<void>((concluir) => {
+          const rm = spawn('docker', ['rm', '-f', containerName], { stdio: 'ignore', env: ambiente });
+          rm.on('error', () => concluir());
+          rm.on('close', () => concluir());
+        });
       const temporizador = setTimeout(() => {
         expirou = true;
-        spawn('docker', ['rm', '-f', containerName], { stdio: 'ignore', env: ambiente });
         processo.kill('SIGKILL');
       }, timeoutMs);
       processo.on('error', () => {
         clearTimeout(temporizador);
-        resolver({ exitCode: 1, output: 'docker indisponível', timedOut: false });
+        void removerContainer().then(() =>
+          resolver({ exitCode: 1, output: 'docker indisponível', timedOut: false })
+        );
       });
       processo.on('close', (codigo) => {
         clearTimeout(temporizador);
-        resolver({ exitCode: codigo ?? 1, output: saida, timedOut: expirou });
+        void removerContainer().then(() =>
+          resolver({ exitCode: codigo ?? 1, output: saida, timedOut: expirou })
+        );
       });
     });
 }
