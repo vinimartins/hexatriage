@@ -1,0 +1,165 @@
+// Sandbox real com Docker para os testes do projeto aplicados a um patch.
+// Garantias:
+// - roda em cópia descartável do projeto, nunca no diretório original;
+// - arquivos de segredo (.env*, .dev.vars, chaves) não são copiados;
+// - container sem rede, sem capacidades Linux, sem privilégio extra, com limite de memória e processos;
+// - timeout mata o container; o workspace é apagado mesmo em falha.
+// Só o executável "docker" é chamado, com argumentos em lista (sem shell).
+
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve, sep, basename } from 'node:path';
+import { caminhoSeguro, SandboxOps } from './sandboxRunner';
+
+export const IMAGEM_PADRAO = 'node:22-bookworm-slim';
+const SAIDA_MAXIMA = 200_000;
+
+export interface DockerRunResult {
+  exitCode: number;
+  output: string;
+  timedOut: boolean;
+}
+
+export type DockerRunner = (args: string[], timeoutMs: number, containerName: string) => Promise<DockerRunResult>;
+
+export function ehSegredo(nome: string): boolean {
+  if (nome === '.env.example') return false;
+  return (
+    nome === '.env' ||
+    nome.startsWith('.env.') ||
+    nome === '.dev.vars' ||
+    nome.startsWith('.dev.vars.') ||
+    nome.endsWith('.pem') ||
+    nome.endsWith('.key') ||
+    nome.endsWith('.p12') ||
+    nome.endsWith('.pfx') ||
+    nome === 'auth.json'
+  );
+}
+
+const EXCLUIDOS_DA_COPIA = new Set(['.git', '.wrangler', 'dist']);
+
+/** Executa docker de verdade, com ambiente mínimo (sem segredos do operador). */
+export function executarDocker(): DockerRunner {
+  return (args, timeoutMs, containerName) =>
+    new Promise((resolver) => {
+      const ambiente: NodeJS.ProcessEnv = {};
+      for (const chave of ['PATH', 'HOME', 'DOCKER_HOST', 'XDG_RUNTIME_DIR']) {
+        if (process.env[chave]) ambiente[chave] = process.env[chave];
+      }
+      const processo = spawn('docker', args, { stdio: ['ignore', 'pipe', 'pipe'], env: ambiente });
+      let saida = '';
+      const acumular = (dados: Buffer) => {
+        saida = (saida + dados.toString('utf8')).slice(-SAIDA_MAXIMA);
+      };
+      processo.stdout.on('data', acumular);
+      processo.stderr.on('data', acumular);
+      let expirou = false;
+      const temporizador = setTimeout(() => {
+        expirou = true;
+        spawn('docker', ['rm', '-f', containerName], { stdio: 'ignore', env: ambiente });
+        processo.kill('SIGKILL');
+      }, timeoutMs);
+      processo.on('error', () => {
+        clearTimeout(temporizador);
+        resolver({ exitCode: 1, output: 'docker indisponível', timedOut: false });
+      });
+      processo.on('close', (codigo) => {
+        clearTimeout(temporizador);
+        resolver({ exitCode: codigo ?? 1, output: saida, timedOut: expirou });
+      });
+    });
+}
+
+export interface DockerSandboxOptions {
+  /** Diretório do projeto. Só é lido, nunca alterado. */
+  projectDir: string;
+  image?: string;
+  /** Onde criar os workspaces descartáveis. Padrão: diretório temporário do sistema. */
+  workRoot?: string;
+  runner?: DockerRunner;
+}
+
+export class DockerSandboxOps implements SandboxOps {
+  private readonly projectDir: string;
+  private readonly image: string;
+  private readonly workRoot: string;
+  private readonly runner: DockerRunner;
+
+  constructor(options: DockerSandboxOptions) {
+    this.projectDir = resolve(options.projectDir);
+    this.image = options.image ?? IMAGEM_PADRAO;
+    this.workRoot = resolve(options.workRoot ?? tmpdir());
+    this.runner = options.runner ?? executarDocker();
+  }
+
+  async prepareWorkspace(): Promise<string> {
+    const dir = await mkdtemp(resolve(this.workRoot, 'hexa-sbx-'));
+    await cp(this.projectDir, dir, {
+      recursive: true,
+      filter: (origem) => {
+        const nome = basename(origem);
+        if (EXCLUIDOS_DA_COPIA.has(nome) || ehSegredo(nome)) return false;
+        return true;
+      },
+    });
+    return dir;
+  }
+
+  async writeFile(dir: string, path: string, content: string): Promise<void> {
+    if (!caminhoSeguro(path)) throw new Error('Caminho inseguro recusado antes da escrita.');
+    const raiz = resolve(dir);
+    const destino = resolve(raiz, path);
+    if (!destino.startsWith(raiz + sep)) throw new Error('Caminho fora do workspace recusado.');
+    await mkdir(dirname(destino), { recursive: true });
+    await writeFile(destino, content, 'utf8');
+  }
+
+  async runTests(dir: string, command: string[], timeoutMs: number) {
+    if (command.length === 0) throw new Error('Comando de teste vazio.');
+    const nome = `hexa-sbx-${randomBytes(6).toString('hex')}`;
+    const args = [
+      'run',
+      '--rm',
+      '--name',
+      nome,
+      '--network',
+      'none',
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '--memory',
+      '1g',
+      '--pids-limit',
+      '256',
+      '--user',
+      '1000:1000',
+      '--tmpfs',
+      '/tmp:rw,size=256m',
+      '-e',
+      'HOME=/tmp',
+      '-e',
+      'npm_config_cache=/tmp/.npm',
+      '-v',
+      `${dir}:/work`,
+      '-w',
+      '/work',
+      this.image,
+      ...command,
+    ];
+    return this.runner(args, timeoutMs, nome);
+  }
+
+  async removeWorkspace(dir: string): Promise<void> {
+    const raiz = resolve(this.workRoot);
+    const alvo = resolve(dir);
+    // Nunca apaga fora do diretório de workspaces criado por este adaptador.
+    if (!alvo.startsWith(raiz + sep) || !basename(alvo).startsWith('hexa-sbx-')) {
+      throw new Error('Remoção recusada: caminho fora dos workspaces da sandbox.');
+    }
+    await rm(alvo, { recursive: true, force: true });
+  }
+}
