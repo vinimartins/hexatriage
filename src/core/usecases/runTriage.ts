@@ -1,0 +1,185 @@
+// Fluxo de triagem ponta a ponta: chamado → diagnóstico → patch → sandbox → rascunho de PR.
+// Depende só de portas e de regras de domínio. Nenhum adapter concreto entra aqui.
+//
+// Regras:
+// - Falha de diagnóstico escala direto: não há diagnóstico confiável para repetir.
+// - Patch fora do blast radius ou que falha na sandbox volta ao LOOP, até MAX_TRIAGE_FAILURES.
+// - O PR é sempre rascunho. Auto-merge é recusado pela política de evidência.
+
+import {
+  INITIAL_TRIAGE_STATE,
+  MAX_TRIAGE_FAILURES,
+  transitionTriage,
+  TriageState,
+} from '../domain/itilTriage';
+import { evaluatePullRequestEvidence, PullRequestPolicyViolation } from '../domain/pullRequestPolicy';
+import type {
+  FileChange,
+  LanguageModelPort,
+  PullRequestDraft,
+  PullRequestPort,
+  RepositoryPort,
+  SandboxPort,
+  Ticket,
+  TicketSourcePort,
+} from '../ports/triagePorts';
+
+export interface TriageDependencies {
+  tickets: TicketSourcePort;
+  repository: RepositoryPort;
+  model: LanguageModelPort;
+  sandbox: SandboxPort;
+  pullRequests: PullRequestPort;
+  /** Redação aplicada ao que sai para fora (corpo do PR, título, mensagem de commit). */
+  redact: (text: string) => string;
+  baseRef?: string;
+}
+
+export interface TriageInput {
+  ticketId: string;
+  /** Arquivos candidatos. Só estes podem aparecer no diagnóstico e no patch. */
+  candidatePaths: string[];
+}
+
+export type TriageOutcome =
+  | { status: 'pr_opened'; url: string; draft: PullRequestDraft; state: TriageState }
+  | { status: 'escalated'; reason: string; violations?: PullRequestPolicyViolation[]; state: TriageState };
+
+function escalate(state: TriageState, reason: string, violations?: PullRequestPolicyViolation[]): TriageOutcome {
+  return { status: 'escalated', reason, violations, state: { ...state, status: 'escalated_to_human' } };
+}
+
+function slug(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+}
+
+async function lerCandidatos(
+  caminhos: string[],
+  repositorio: RepositoryPort
+): Promise<Array<{ path: string; content: string }>> {
+  const arquivos: Array<{ path: string; content: string }> = [];
+  for (const path of caminhos) {
+    arquivos.push({ path, content: await repositorio.readFile(path) });
+  }
+  return arquivos;
+}
+
+function corpoDoPr(args: {
+  ticket: Ticket;
+  rootCause: string;
+  blastRadius: string[];
+  sandboxSummary: string;
+  redact: (t: string) => string;
+}): string {
+  return [
+    `Chamado: ${args.ticket.id}`,
+    '',
+    '## Causa raiz (RCA)',
+    args.redact(args.rootCause),
+    '',
+    '## Blast radius',
+    ...args.blastRadius.map((p) => `- \`${p}\``),
+    '',
+    '## Verificação na sandbox',
+    args.redact(args.sandboxSummary),
+    '',
+    '## Revisão e merge',
+    '- Revisão humana obrigatória antes de qualquer merge.',
+    '- Auto-merge desativado: o HexaTriage nunca mescla.',
+    '',
+    '_Rascunho gerado pelo HexaTriage. Revise antes de marcar como pronto._',
+  ].join('\n');
+}
+
+export async function runTriage(input: TriageInput, deps: TriageDependencies): Promise<TriageOutcome> {
+  const ticket = await deps.tickets.fetchTicket(input.ticketId);
+  let state: TriageState = INITIAL_TRIAGE_STATE;
+
+  // N1: diagnóstico com os arquivos candidatos.
+  const arquivos = await lerCandidatos(input.candidatePaths, deps.repository);
+  const diagnostico = await deps.model.diagnose(ticket, arquivos);
+  const foraDoEscopo = diagnostico.blastRadiusFiles.filter((p) => !input.candidatePaths.includes(p));
+  if (diagnostico.rootCause.trim().length === 0) {
+    return escalate(state, 'diagnóstico sem causa raiz');
+  }
+  if (foraDoEscopo.length > 0) {
+    return escalate(state, `diagnóstico cita arquivos fora do escopo: ${foraDoEscopo.join(', ')}`);
+  }
+  state = transitionTriage(state, 'passed'); // N2
+
+  // N2 → N3 → PR, com LOOP em caso de falha.
+  // O limite de tentativas é contado aqui, e não em transitionTriage: a transição zera o contador
+  // a cada etapa bem-sucedida, e o LOOP passa por uma etapa dessas antes de tentar de novo.
+  let patch: FileChange[] = [];
+  let resumoSandbox = '';
+  let falhas = 0;
+  for (;;) {
+    if (state.tier === 'LOOP') state = transitionTriage(state, 'passed'); // LOOP volta para N2
+
+    const proposto = await deps.model.proposePatch(diagnostico.rootCause, arquivos);
+    const fora = proposto.filter((f) => !diagnostico.blastRadiusFiles.includes(f.path));
+    if (proposto.length === 0 || fora.length > 0) {
+      falhas += 1;
+      if (falhas >= MAX_TRIAGE_FAILURES) {
+        return escalate(state, `patch inválido após ${falhas} tentativas: ${fora.length > 0 ? 'arquivos fora do escopo' : 'patch vazio'}`);
+      }
+      state = transitionTriage(state, 'failed');
+      continue;
+    }
+
+    state = transitionTriage(state, 'passed'); // N3
+    const veredito = await deps.sandbox.verify(proposto);
+    if (!veredito.passed) {
+      falhas += 1;
+      if (falhas >= MAX_TRIAGE_FAILURES) {
+        return escalate(state, `testes na sandbox falharam ${falhas} vezes: ${veredito.summary}`);
+      }
+      state = transitionTriage(state, 'failed');
+      continue;
+    }
+
+    patch = proposto;
+    resumoSandbox = veredito.summary;
+    state = transitionTriage(state, 'passed'); // PR
+    break;
+  }
+
+  // PR: evidência obrigatória e política antes de qualquer chamada de escrita.
+  const politica = evaluatePullRequestEvidence({
+    rootCauseAnalysis: diagnostico.rootCause,
+    blastRadiusFiles: diagnostico.blastRadiusFiles,
+    humanReviewRequired: true,
+    autoMerge: false,
+  });
+  if (!politica.allowed) {
+    return escalate(state, 'evidência de PR incompleta', politica.violations);
+  }
+
+  const branch = `hexatriage/${slug(ticket.id) || 'chamado'}`;
+  const baseRef = deps.baseRef ?? 'main';
+  const titulo = deps.redact(`fix: ${ticket.title}`);
+  const draft: PullRequestDraft = {
+    branch,
+    baseRef,
+    title: titulo,
+    body: corpoDoPr({
+      ticket,
+      rootCause: diagnostico.rootCause,
+      blastRadius: diagnostico.blastRadiusFiles,
+      sandboxSummary: resumoSandbox,
+      redact: deps.redact,
+    }),
+    draft: true,
+  };
+
+  await deps.repository.createBranch(branch, baseRef);
+  await deps.repository.commitFiles(branch, patch, deps.redact(`fix: ${ticket.title}`));
+  const { url } = await deps.pullRequests.openPullRequest(draft);
+  return { status: 'pr_opened', url, draft, state };
+}

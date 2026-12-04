@@ -4,7 +4,9 @@
 
 O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI continua oferecendo verificações heurísticas locais. O produto ainda não diagnostica a causa raiz, analisa o repositório, gera patches ou abre Pull Requests.
 
-O código está sob Apache-2.0. Nenhum modelo é chamado e nenhum arquivo do repositório é enviado para fora. Sentry `event_alert` é o único conector implementado; Ollama, BYOK, outros conectores e serviço hospedado não estão disponíveis.
+O código está sob Apache-2.0. Nenhum modelo é chamado pelo serviço e nenhum arquivo do repositório é enviado para fora. Sentry `event_alert` é o único conector ligado ao serviço.
+
+Há adaptadores prontos, mas ainda não ligados ao serviço: modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1) e o fluxo de triagem com rascunho de PR (`npm run simular` roda esse fluxo com adapters falsos). Ver `docs/status-do-plano.md` para o que falta antes de uso real.
 
 ## Funcionalidades disponíveis
 
@@ -45,6 +47,8 @@ npx wrangler login
 npx wrangler d1 create hexatriage
 # copie o database_id retornado para wrangler.toml
 npx wrangler d1 execute hexatriage --remote --file=./migrations/0001_init.sql
+# Só quando o cofre de chaves estiver ligado ao serviço (ainda não está):
+# npx wrangler d1 execute hexatriage --remote --file=./migrations/0002_chaves_api.sql
 npm run build
 npx wrangler deploy
 npx wrangler secret put SENTRY_CLIENT_SECRET --name hexatriage

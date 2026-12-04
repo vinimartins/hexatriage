@@ -17,15 +17,27 @@ export interface RepositoryPort {
   commitFiles(branch: string, files: Array<{ path: string; content: string }>, message: string): Promise<void>;
 }
 
+export interface FileChange {
+  path: string;
+  content: string;
+}
+
+/** O HexaTriage só abre rascunho: `draft` é literal `true`, e não existe caminho para merge. */
 export interface PullRequestDraft {
   branch: string;
   baseRef: string;
   title: string;
   body: string;
+  draft: true;
 }
 
 export interface PullRequestPort {
   openPullRequest(draft: PullRequestDraft): Promise<{ url: string }>;
+}
+
+/** Aplica o patch em um ambiente isolado e roda os testes do projeto. Nunca toca o repositório real. */
+export interface SandboxPort {
+  verify(patch: FileChange[]): Promise<{ passed: boolean; summary: string }>;
 }
 
 export interface LanguageModelPort {

@@ -71,3 +71,12 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Feito: migração `migrations/0002_chaves_api.sql` (somente texto cifrado, provedores `anthropic` e `openai`) e adaptador `D1KeyRecordStore`, testado contra SQLite local com a mesma interface do D1.
 - Não feito: a migração não foi aplicada no D1 remoto. Isso exige decisão do operador, porque o banco `hexatriage` do `wrangler.toml` pode já conter dados.
 - Higiene: identificadores de Access e o ID do D1 foram substituídos por placeholders no `wrangler.toml`. Pendente: limpar o histórico do git, porque os valores antigos continuam nos commits do `main` e da tag `legacy/landing-2026` (ver decisão do titular).
+
+## Fluxo de triagem com mocks (pronto, sem uso real)
+
+- `src/core/usecases/runTriage.ts`: chamado → diagnóstico → patch → sandbox → rascunho de PR. Depende só de portas.
+- Limite de tentativas contado no caso de uso (a transição zera o contador a cada etapa bem-sucedida, então não serve sozinha para contar).
+- PR sempre com `draft: true` no tipo; política de evidência antes de qualquer escrita; redação no título, corpo e commit.
+- Adapters falsos em `src/testing/fakesTriagem.ts`; demonstração com `npm run simular`.
+
+Ainda falta, com adapters reais: GitHub App (criada pelo titular), sandbox isolada, modelo com chave ou saldo e avaliação com casos reais (Gates 1 a 4).
