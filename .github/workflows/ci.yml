@@ -28,3 +28,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+        env:
+          HEXATRIAGE_SMOKE_DOCKER: '1'

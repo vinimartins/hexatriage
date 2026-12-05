@@ -109,7 +109,10 @@ function dockerDisponivel(): boolean {
   }
 }
 
-test('smoke real: testes do projeto passam dentro do container', { skip: !dockerDisponivel() && 'docker ou imagem ausentes' }, async () => {
+// Smoke real: só roda com HEXATRIAGE_SMOKE_DOCKER=1 (o CI define). Depende de um host com disco
+// saudável; em máquina sobrecarregada o container leva minutos e o teste não diz nada sobre o código.
+const smokeHabilitado = process.env.HEXATRIAGE_SMOKE_DOCKER === '1';
+test('smoke real: testes do projeto passam dentro do container', { skip: !smokeHabilitado && 'defina HEXATRIAGE_SMOKE_DOCKER=1' || (!dockerDisponivel() && 'docker ou imagem ausentes') }, async () => {
   const projeto = await projetoDeExemplo();
   const ops = new DockerSandboxOps({ projectDir: projeto, workRoot: tmpdir() });
   try {
