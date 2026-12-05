@@ -1,0 +1,83 @@
+# Auto-merge com aprovação humana. Só faz merge quando TODAS as condições valem:
+#   - o PR está aberto e não está com alterações pedidas;
+#   - existe pelo menos uma aprovação de alguém que NÃO é o autor do PR;
+#   - todas as checagens do PR passaram (CI);
+#   - o PR tem o rótulo "auto-merge" (ativação explícita, por PR).
+# Sem aprovação, nada acontece. O workflow nunca aprova em nome de ninguém.
+name: Auto-merge com aprovação
+
+on:
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_branch || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  mesclar:
+    if: >-
+      (github.event_name == 'pull_request_review' && github.event.review.state == 'approved') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Localizar PR e verificar condições
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENTO: ${{ github.event_name }}
+          PR_DO_EVENTO: ${{ github.event.pull_request.number }}
+          BRANCH_DO_CI: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENTO" = "pull_request_review" ]; then
+            NUM="$PR_DO_EVENTO"
+          else
+            NUM=$(gh pr list --repo "$REPO" --head "$BRANCH_DO_CI" --state open --json number -q '.[0].number // empty')
+          fi
+          if [ -z "${NUM:-}" ]; then
+            echo "Nenhum PR aberto para esta execução; nada a fazer."
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          DADOS=$(gh pr view "$NUM" --repo "$REPO" --json state,author,labels,isDraft,statusCheckRollup)
+          ESTADO=$(echo "$DADOS" | jq -r '.state')
+          AUTOR=$(echo "$DADOS" | jq -r '.author.login')
+          TEM_ROTULO=$(echo "$DADOS" | jq -r '[.labels[].name] | index("auto-merge") != null')
+          CHECKS_OK=$(echo "$DADOS" | jq -r '(.statusCheckRollup | length) > 0 and all(.statusCheckRollup[]; ((.conclusion // .state) == "SUCCESS"))')
+
+          REVISOES=$(gh api "repos/$REPO/pulls/$NUM/reviews" --paginate)
+          APROVADO_POR_OUTRO=$(echo "$REVISOES" | jq -r --arg autor "$AUTOR" '[.[] | select(.state == "APPROVED" and .user.login != $autor)] | length > 0')
+          ALTERACOES_PEDIDAS=$(echo "$REVISOES" | jq -r '[.[] | select(.state == "CHANGES_REQUESTED")] | length > 0')
+
+          echo "PR=$NUM estado=$ESTADO rotulo=$TEM_ROTULO checks_ok=$CHECKS_OK aprovado_por_outro=$APROVADO_POR_OUTRO alteracoes_pedidas=$ALTERACOES_PEDIDAS"
+
+          if [ "$ESTADO" = "OPEN" ] && [ "$TEM_ROTULO" = "true" ] && [ "$CHECKS_OK" = "true" ] \
+             && [ "$APROVADO_POR_OUTRO" = "true" ] && [ "$ALTERACOES_PEDIDAS" = "false" ]; then
+            echo "numero=$NUM" >> "$GITHUB_OUTPUT"
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Condições não atendidas; nenhum merge."
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tirar do rascunho e fazer merge (squash)
+        if: steps.pr.outputs.pronto == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ steps.pr.outputs.numero }}
+        run: |
+          set -euo pipefail
+          gh pr ready "$NUM" --repo "$REPO" || true
+          gh pr merge "$NUM" --repo "$REPO" --squash
