@@ -1,0 +1,17 @@
+{
+  "connector": {
+    "command": "node",
+    "args": ["--import", "tsx", "connectors/exemplo-json/server.ts", "connectors/exemplo-json/chamados.exemplo.json"]
+  },
+  "mcp": {
+    "listTool": "listar_chamados",
+    "getTool": "ver_chamado",
+    "idArgument": "id",
+    "listPath": "chamados",
+    "fields": {
+      "id": "id",
+      "title": "titulo",
+      "description": "descricao"
+    }
+  }
+}

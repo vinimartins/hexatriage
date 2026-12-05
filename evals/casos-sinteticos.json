@@ -1,0 +1,206 @@
+{
+  "versao": 1,
+  "aviso": "Casos totalmente sintéticos, criados para o Gate 2. Nenhum dado de cliente real. Cada caso tem um arquivo com o defeito e um arquivo de distração.",
+  "casos": [
+    {
+      "id": "total-duplicado",
+      "chamado": {
+        "id": "EV-01",
+        "title": "Total do relatório aparece em dobro",
+        "description": "Com a opção de resumo ativada, o total de vendas mostra o dobro do valor esperado."
+      },
+      "arquivos": [
+        {
+          "path": "src/relatorio/totais.ts",
+          "content": "export function totalVendas(linhas: Array<{ valor: number }>, incluirResumo: boolean) {\n  const itens = [...linhas];\n  if (incluirResumo) itens.push(...linhas);\n  return itens.reduce((soma, l) => soma + l.valor, 0);\n}\n"
+        },
+        {
+          "path": "src/relatorio/formatar.ts",
+          "content": "export function formatarMoeda(valor: number): string {\n  return valor.toFixed(2).replace('.', ',');\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/relatorio/totais.ts",
+      "palavrasCausa": ["duplic", "dobr", "repet", "adicion"]
+    },
+    {
+      "id": "media-lista-vazia",
+      "chamado": {
+        "id": "EV-02",
+        "title": "Tela de média exibe NaN",
+        "description": "Quando a turma não tem alunos cadastrados, a média aparece como NaN na tela."
+      },
+      "arquivos": [
+        {
+          "path": "src/notas/media.ts",
+          "content": "export function mediaNotas(notas: number[]): number {\n  const soma = notas.reduce((a, b) => a + b, 0);\n  return soma / notas.length;\n}\n"
+        },
+        {
+          "path": "src/notas/ordenar.ts",
+          "content": "export function ordenarPorNome<T extends { nome: string }>(itens: T[]): T[] {\n  return [...itens].sort((a, b) => a.nome.localeCompare(b.nome));\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/notas/media.ts",
+      "palavrasCausa": ["zero", "vazi", "divis", "lista vazia"]
+    },
+    {
+      "id": "data-sem-fuso",
+      "chamado": {
+        "id": "EV-03",
+        "title": "Compromisso aparece no dia anterior",
+        "description": "Agendamentos feitos à noite aparecem no dia anterior para usuários fora de UTC."
+      },
+      "arquivos": [
+        {
+          "path": "src/agenda/dia.ts",
+          "content": "export function diaDoCompromisso(isoData: string): string {\n  const data = new Date(isoData);\n  return data.toISOString().slice(0, 10);\n}\n"
+        },
+        {
+          "path": "src/agenda/lembrete.ts",
+          "content": "export function mensagemLembrete(titulo: string): string {\n  return `Lembrete: ${titulo}`;\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/agenda/dia.ts",
+      "palavrasCausa": ["fuso", "timezone", "utc", "local"]
+    },
+    {
+      "id": "paginacao-ultima-pagina",
+      "chamado": {
+        "id": "EV-04",
+        "title": "Último item some da listagem paginada",
+        "description": "Ao navegar até a última página, o último registro nunca aparece."
+      },
+      "arquivos": [
+        {
+          "path": "src/listagem/paginar.ts",
+          "content": "export function paginar<T>(itens: T[], pagina: number, porPagina: number): T[] {\n  const inicio = pagina * porPagina;\n  const fim = inicio + porPagina - 1;\n  return itens.slice(inicio, fim);\n}\n"
+        },
+        {
+          "path": "src/listagem/ordenar.ts",
+          "content": "export function ordenarPorData<T extends { criadoEm: number }>(itens: T[]): T[] {\n  return [...itens].sort((a, b) => a.criadoEm - b.criadoEm);\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/listagem/paginar.ts",
+      "palavrasCausa": ["off-by-one", "fim", "ultimo", "último", "limite", "slice"]
+    },
+    {
+      "id": "promise-sem-await",
+      "chamado": {
+        "id": "EV-05",
+        "title": "Cadastro some após salvar",
+        "description": "Ao salvar um cadastro, a tela confirma, mas o registro não aparece na consulta logo em seguida."
+      },
+      "arquivos": [
+        {
+          "path": "src/cadastro/salvar.ts",
+          "content": "export async function salvarCadastro(repo: { gravar(d: object): Promise<void> }, dados: object) {\n  repo.gravar(dados);\n  return { ok: true };\n}\n"
+        },
+        {
+          "path": "src/cadastro/validar.ts",
+          "content": "export function validarEmail(email: string): boolean {\n  return email.includes('@');\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/cadastro/salvar.ts",
+      "palavrasCausa": ["await", "assincron", "assíncron", "promessa", "promise"]
+    },
+    {
+      "id": "cache-sem-invalidacao",
+      "chamado": {
+        "id": "EV-06",
+        "title": "Preço antigo continua aparecendo",
+        "description": "Depois de atualizar o preço de um produto, a página continua mostrando o valor anterior por vários minutos."
+      },
+      "arquivos": [
+        {
+          "path": "src/catalogo/precos.ts",
+          "content": "const cache = new Map<string, number>();\n\nexport function precoDoProduto(id: string, buscar: (id: string) => number): number {\n  if (!cache.has(id)) cache.set(id, buscar(id));\n  return cache.get(id) as number;\n}\n\nexport function atualizarPreco(id: string, novo: number, salvar: (id: string, v: number) => void) {\n  salvar(id, novo);\n}\n"
+        },
+        {
+          "path": "src/catalogo/nome.ts",
+          "content": "export function nomeExibicao(nome: string): string {\n  return nome.trim();\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/catalogo/precos.ts",
+      "palavrasCausa": ["cache", "invalid", "desatualiz", "stale"]
+    },
+    {
+      "id": "ordenacao-lexicografica",
+      "chamado": {
+        "id": "EV-07",
+        "title": "Pedido 10 aparece antes do pedido 2",
+        "description": "Na lista de pedidos, a ordem é 1, 10, 11, 2, 3, em vez de numérica."
+      },
+      "arquivos": [
+        {
+          "path": "src/pedidos/ordenar.ts",
+          "content": "export function ordenarPedidos(numeros: number[]): string[] {\n  return numeros.map(String).sort();\n}\n"
+        },
+        {
+          "path": "src/pedidos/status.ts",
+          "content": "export function rotuloStatus(codigo: number): string {\n  return codigo === 1 ? 'aberto' : 'fechado';\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/pedidos/ordenar.ts",
+      "palavrasCausa": ["lexico", "léxico", "string", "texto", "numeric"]
+    },
+    {
+      "id": "mutacao-do-original",
+      "chamado": {
+        "id": "EV-08",
+        "title": "Lista original muda ao exibir ranking",
+        "description": "Depois de gerar o ranking, a lista de jogadores original aparece em outra ordem em outras telas."
+      },
+      "arquivos": [
+        {
+          "path": "src/ranking/ranking.ts",
+          "content": "export function gerarRanking<T extends { pontos: number }>(jogadores: T[]): T[] {\n  return jogadores.sort((a, b) => b.pontos - a.pontos);\n}\n"
+        },
+        {
+          "path": "src/ranking/nomes.ts",
+          "content": "export function iniciais(nome: string): string {\n  return nome.split(' ').map((p) => p[0]).join('');\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/ranking/ranking.ts",
+      "palavrasCausa": ["muta", "mutação", "original", "sort", "in place", "in-place"]
+    },
+    {
+      "id": "campo-opcional-undefined",
+      "chamado": {
+        "id": "EV-09",
+        "title": "Página de perfil quebra para alguns usuários",
+        "description": "Usuários que ainda não preencheram o endereço veem uma tela de erro ao abrir o perfil."
+      },
+      "arquivos": [
+        {
+          "path": "src/perfil/endereco.ts",
+          "content": "export interface Usuario { nome: string; endereco?: { cidade: string } }\n\nexport function cidadeDoUsuario(usuario: Usuario): string {\n  return usuario.endereco.cidade.toUpperCase();\n}\n"
+        },
+        {
+          "path": "src/perfil/avatar.ts",
+          "content": "export function urlAvatar(id: string): string {\n  return `/avatares/${id}.png`;\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/perfil/endereco.ts",
+      "palavrasCausa": ["undefined", "null", "opcional", "optional", "nulo"]
+    },
+    {
+      "id": "arredondamento-moeda",
+      "chamado": {
+        "id": "EV-10",
+        "title": "Centavos errados na fatura",
+        "description": "Em faturas com muitos itens, o total final aparece como 10.299999999999999 em vez de 10,30 na tela."
+      },
+      "arquivos": [
+        {
+          "path": "src/faturas/total.ts",
+          "content": "export function totalFatura(valores: number[]): number {\n  return valores.reduce((soma, v) => soma + v, 0);\n}\n\nexport function parcela(total: number, n: number): number {\n  return total / n;\n}\n"
+        },
+        {
+          "path": "src/faturas/data.ts",
+          "content": "export function vencimento(dias: number): Date {\n  const d = new Date();\n  d.setDate(d.getDate() + dias);\n  return d;\n}\n"
+        }
+      ],
+      "arquivoEsperado": "src/faturas/total.ts",
+      "palavrasCausa": ["arredond", "float", "flutuante", "centavo", "precisão", "precisao"]
+    }
+  ]
+}

@@ -11,11 +11,14 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts cli/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/oss/*.test.ts src/engine/*.test.ts src/core/*/*.test.ts src/adapters/*/*.test.ts cli/*.test.ts",
     "start": "tsx src/engine/server.ts",
-    "start:webhook": "tsx src/engine/server.ts",
+    "conector:check": "tsx cli/conector-check.ts",
+    "triagem": "tsx cli/triagem.ts",
+    "avaliar": "tsx cli/avaliar-diagnostico.ts",
+    "simular": "tsx cli/simular-triagem.ts",
     "dev:worker": "npx wrangler dev",
     "deploy": "npm run build && npx wrangler deploy",
     "db:migrate:local": "npx wrangler d1 execute hexatriage --local --file=./migrations/0001_init.sql",
@@ -23,14 +26,11 @@
     "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
     "framer-motion": "^14.14.0",
     "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0"
@@ -39,10 +39,8 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

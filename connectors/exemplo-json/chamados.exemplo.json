@@ -1,0 +1,12 @@
+[
+  {
+    "id": "CH-001",
+    "titulo": "Erro ao salvar cadastro com campo opcional vazio",
+    "descricao": "Ao deixar o telefone em branco, o formulário retorna erro 500. Esperado: salvar normalmente."
+  },
+  {
+    "id": "CH-002",
+    "titulo": "Relatório mensal com totais duplicados",
+    "descricao": "Pedidos cancelados entram duas vezes no total. Esperado: contar uma vez."
+  }
+]

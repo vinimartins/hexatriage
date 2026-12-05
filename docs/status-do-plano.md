@@ -1,0 +1,99 @@
+# Status do plano de produto
+
+Atualizado a partir do commit de Fase 0 e Fase 1. Referência: `docs/plano-de-produto.md`.
+
+## Premissas adotadas (decisões da seção 7 ainda não confirmadas)
+
+Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode ser trocado; a troca tem efeito nas fases indicadas.
+
+| Decisão | Premissa adotada | Efeito se mudar |
+| :--- | :--- | :--- |
+| 1. Modelo de negócio | Open source (Apache-2.0); serviço hospedado como opção futura | Fase 5 |
+| 2. Provedor de modelo | Anthropic ou OpenAI via BYOK, por escolha do usuário; Ollama local como opção para dados sensíveis | Fase 2 |
+| 3. Fonte de chamados | Conectores MCP genéricos; nenhum sistema específico no código | Fase 1 e 5 |
+| 4. Escrita de volta | Somente leitura | Fase 4 |
+| 5. Piloto | Não definido: aguardando time e chamados reais | Gate 1 e Gate 4 |
+| 6. Equipe | Não definida | Ritmo de todas as fases |
+| 7. Linguagem inicial | TypeScript/Node.js | Fases 2 e 3 |
+| 8. Auto-merge | Desligado por padrão; liberação só pelo cliente, com condições mínimas | Fase 4 e termos de uso |
+
+## Estado dos gates
+
+| Gate | Critério | Estado |
+| :--- | :--- | :--- |
+| **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook (servidor Node), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento, e limite de taxa no Worker (ação do operador, ver L1) |
+| **G1** Triagem confiável | 80% de concordância com o tech lead em 30 chamados reais | **Não atingido.** Falta: o conjunto de 30 chamados anonimizados e a avaliação do tech lead. A classificação atual é determinística e propositalmente simples: no exemplo, o chamado "totais duplicados" ficou como P3 e tipo indefinido, o que mostra a lacuna que o gate precisa medir |
+| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Não iniciado.** Bloqueado por provedor de modelo e conjunto de avaliação com casos de causa conhecida |
+| **G3** Patch em sandbox | 50% dos patches passam nos testes do projeto, sem arquivo fora do escopo | **Não iniciado.** Bloqueado por G2 e pela sandbox |
+| **G4** Piloto real | 20 chamados com aceitação de rascunho ≥ 30%, zero merge sem revisão, zero vazamento | **Não iniciado.** Bloqueado por G3 e por GitHub App |
+| **G5** Produto | Três equipes externas por 30 dias | **Não iniciado** |
+
+## O que foi entregue nesta etapa
+
+- **Fase 0**
+  - Limite de falhas por IP: 10 falhas em 15 minutos, resposta 429 com `Retry-After`, para login e para assinatura inválida do webhook (`src/engine/rateLimiter.ts`).
+  - Modelo de ameaças com controles, estado de cada um e três lacunas declaradas (`docs/modelo-de-ameacas.md`).
+  - Container corrigido e validado.
+- **Fase 1 (parcial)**
+  - Classificação determinística com prioridade, tipo e motivos explícitos (`src/core/domain/triageClassification.ts`).
+  - Relatório Markdown ordenado por prioridade (`src/core/domain/triageReport.ts`).
+  - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
+- **Premissa de segurança**
+  - Auto-merge registrado como decisão na seção 7 do plano.
+
+## O que não foi feito e por quê
+
+- **Fase 2 (diagnóstico com modelo de linguagem):** exige escolha de provedor, uma chave de API ou um Ollama rodando, e um conjunto de casos com causa conhecida. Não tenho nenhum dos três, e inventar casos de avaliação geraria um número sem valor.
+- **Fase 3 (patch em sandbox):** depende de um diagnóstico confiável; sem G2, a geração de patch seria apenas texto plausível.
+- **Fase 4 (PR):** exige uma GitHub App ou token com escopo mínimo, criado pelo titular da conta. Não crio credenciais em nome de ninguém.
+- **Gate 1 e piloto:** exigem dados reais anonimizados e a avaliação de um tech lead.
+
+## Próximos passos, em ordem
+
+1. Definir o piloto: time, quantidade de chamados e regra de anonimização. Destrava G1.
+2. Escolher o provedor de modelo com chave configurada e rodar `npm run avaliar`. O conjunto de 10 casos sintéticos já existe (`evals/casos-sinteticos.json`) e o comando já foi testado com modelo indisponível. Falta só a execução com um modelo real, que destrava G2.
+3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
+4. Operador configura o limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry` (lacuna L1).
+
+## Atualização: Fase 2 parcial (provedor)
+
+- Provedor: Anthropic e OpenAI, somente BYOK (chave de API do operador). OAuth não implementado: a Anthropic proíbe OAuth de assinatura em terceiros, e o escopo da OpenAI não foi verificado na fonte oficial (`docs/modelos.md`).
+- Redação de PII obrigatória antes de qualquer envio, com testes de vazamento.
+- Saída validada por esquema; arquivos citados precisam existir no contexto.
+- Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
+- Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
+- Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
+- 116 testes passando, com checagem de tipos. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
+
+## Persistência do cofre: Cloudflare D1
+
+- Decisão: D1, por já estar no projeto e ser gratuito no volume previsto. Supabase fica bloqueado pelo limite de dois projetos gratuitos da conta.
+- Feito: migração `migrations/0002_chaves_api.sql` (somente texto cifrado, provedores `anthropic` e `openai`) e adaptador `D1KeyRecordStore`, testado contra SQLite local com a mesma interface do D1.
+- Não feito: a migração não foi aplicada no D1 remoto. Isso exige decisão do operador, porque o banco `hexatriage` do `wrangler.toml` pode já conter dados.
+- Higiene: identificadores de Access e o ID do D1 foram substituídos por placeholders no `wrangler.toml`. Pendente: limpar o histórico do git, porque os valores antigos continuam nos commits do `main` e da tag `legacy/landing-2026` (ver decisão do titular).
+
+## Fluxo de triagem com mocks (pronto, sem uso real)
+
+- `src/core/usecases/runTriage.ts`: chamado → diagnóstico → patch → sandbox → rascunho de PR. Depende só de portas.
+- Limite de tentativas contado no caso de uso (a transição zera o contador a cada etapa bem-sucedida, então não serve sozinha para contar).
+- PR sempre com `draft: true` no tipo; política de evidência antes de qualquer escrita; redação no título, corpo e commit.
+- Adapters falsos em `src/testing/fakesTriagem.ts`; demonstração com `npm run simular`.
+
+Ainda falta, com adapters reais: GitHub App (criada pelo titular), sandbox isolada, modelo com chave ou saldo e avaliação com casos reais (Gates 1 a 4).
+
+## Peças resolvidas com mocks (sem execução real)
+
+- Parser da resposta de patch (`src/core/domain/patchOutput.ts`): JSON, caminhos só dentro do contexto, sem traversal, limites de tamanho, erros sem eco do conteúdo.
+- Porta de modelo com patch (`src/adapters/llm/patchPort.ts`): redação obrigatória antes do envio e parser antes do retorno.
+- Adaptador GitHub (`src/adapters/github/githubAdapter.ts`): leitura, branch, commit em árvore, PR com `draft: true` conferido na resposta. Sem rota de merge; token nunca em erro. O teste achou e corrigiu o uso de `%2F` em nomes de branch.
+- Adaptador de sandbox (`src/adapters/sandbox/sandboxRunner.ts`): workspace sempre removido, caminhos checados antes da escrita, saída limitada. As operações de disco e processo são injetadas.
+- Integração (`src/adapters/integracao/`): fluxo completo com adaptadores reais e dublês de rede.
+
+Continua dependendo de algo real: a execução da sandbox com isolamento de verdade, a GitHub App (token de instalação), o modelo com chave ou saldo e a avaliação com casos reais (Gates 1 a 4).
+
+## Atualização: Gate 2 medido (sintético)
+
+- Modelo local: `qwen2.5-coder` via Ollama, sem envio de dados a terceiros.
+- Resultado no conjunto de 10 casos sintéticos: 8/10 (80%). Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.**
+- Falhas: `paginacao-ultima-pagina` e `promise-sem-await`.
+- Ainda falta: o mesmo teste com chamados reais anonimizados e causas confirmadas pelo time. Sem isso, o G2 não está validado para uso real.

@@ -15,7 +15,7 @@ RUN npm install --global --no-audit --no-fund tsx@4.23.15 \
 
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY src/engine/incidentStore.ts src/engine/server.ts src/engine/sentryWebhook.ts src/engine/sentryWebhookServer.ts ./src/engine/
+COPY src/engine/incidentStore.ts src/engine/server.ts src/engine/session.ts src/engine/sentryWebhook.ts src/engine/sentryWebhookServer.ts ./src/engine/
 COPY src/oss/piiRedactor.ts ./src/oss/piiRedactor.ts
 
 ENV NODE_ENV=production \
