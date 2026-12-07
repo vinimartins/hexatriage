@@ -1,19 +1,59 @@
-# Deploy manual para Cloudflare Workers. Nunca dispara sozinho.
-# Fica inerte até que o ambiente "production" exista, tenha revisores obrigatórios e os
-# segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID estejam configurados pelo titular.
-name: Deploy (manual)
+# Deploy para Cloudflare Workers.
+# - workflow_dispatch: deploy manual sob demanda.
+# - schedule (a cada 15 min): publica se a main mudou desde o último deploy registrado.
+#   Merges feitos pelo auto-merge usam GITHUB_TOKEN, que não dispara workflows de push;
+#   por isso o cron é a fonte do deploy automático (mesmo padrão do repositório cv).
+# O cron só age com a variável AUTO_DEPLOY=true e com os segredos CLOUDFLARE_* definidos.
+name: Deploy
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  check:
     runs-on: ubuntu-latest
-    environment: production
+    timeout-minutes: 5
+    outputs:
+      mudou: ${{ steps.compare.outputs.mudou }}
+    steps:
+      - name: Compara a main com o último deploy registrado
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENTO: ${{ github.event_name }}
+          AUTO_DEPLOY: ${{ vars.AUTO_DEPLOY }}
+        run: |
+          if [ "$EVENTO" = "schedule" ] && [ "$AUTO_DEPLOY" != "true" ]; then
+            echo "AUTO_DEPLOY desligado: cron não faz deploy."
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
+          ultimo=$(gh api "repos/$REPO/deployments?environment=production&per_page=20" --jq '[.[] | .sha] | first // ""')
+          echo "main=$main_sha ultimo_deploy=$ultimo"
+          if [ "$main_sha" = "$ultimo" ] && [ "$EVENTO" = "schedule" ]; then
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.mudou == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: production
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +65,17 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - name: Deploy com wrangler
-        run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+      - name: Registra o deploy na API de deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          id=$(gh api -X POST "repos/$REPO/deployments" -f ref="$SHA" -f environment=production \
+            -f auto_merge=false -f transient_environment=false --jq '.id')
+          gh api -X POST "repos/$REPO/deployments/$id/statuses" -f state=success \
+            -f environment_url="https://github.com/$REPO" >/dev/null

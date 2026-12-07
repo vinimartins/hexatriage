@@ -1,0 +1,33 @@
+# Auto-merge nativo do GitHub, no padrão do repositório cv. Ativa o squash-merge automático
+# em PRs com o rótulo "auto-merge". O GitHub só mescla quando a regra da main estiver
+# atendida: check "verify" verde e uma aprovação de outro revisor (ver rulesets).
+name: Auto-merge
+
+on:
+  pull_request:
+    types: [labeled, opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'auto-merge')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Ativa auto-merge se ainda não estiver ativo
+        run: |
+          atual=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest // empty')
+          if [ -n "$atual" ]; then
+            echo "Auto-merge já ativo neste PR."
+            exit 0
+          fi
+          gh pr merge "$PR_URL" --auto --squash
