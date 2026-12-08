@@ -225,4 +225,9 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Plano salvo | `docs/plano-de-acao-2026-12.md` |
 | 2026-12-07 | Configuração externalizada | `scripts/render-wrangler.mjs` + scripts npm |
 | 2026-12-07 | Cofre DeepSeek | Migration `0003` adicionada |
-| — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` ser cadastrado pelo titular |
+| 2026-12-07 | Vars do GitHub | `D1_DATABASE_ID`, `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD` cadastrados |
+| 2026-12-07 | Backup do D1 | `backup/hexatriage-backup.sql` com os 4 incidentes preservados |
+| 2026-12-07 | Migrations remotas | `0001`, `0002` e `0003` aplicadas no D1 |
+| 2026-12-07 | Deploy da linha canônica | Worker `d7192aa8-e580-430c-9f7a-97ec60430121` publicado |
+| 2026-12-07 | Smoke test de produção | `healthz` 200; `/app` 302 para Access; API e webhook sem credencial 401; 4 incidentes no D1 |
+| — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
