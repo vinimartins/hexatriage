@@ -20,9 +20,11 @@
     "avaliar": "tsx cli/avaliar-diagnostico.ts",
     "simular": "tsx cli/simular-triagem.ts",
     "dev:worker": "npx wrangler dev",
-    "deploy": "npm run build && npx wrangler deploy",
-    "db:migrate:local": "npx wrangler d1 execute hexatriage --local --file=./migrations/0001_init.sql",
-    "db:migrate:remote": "npx wrangler d1 execute hexatriage --remote --file=./migrations/0001_init.sql",
+    "render:wrangler": "node scripts/render-wrangler.mjs",
+    "deploy": "npm run build && npm run render:wrangler && npx wrangler deploy --config wrangler.generated.toml",
+    "db:migrate:local": "npx wrangler d1 migrations apply hexatriage --local",
+    "db:migrate:remote": "npm run render:wrangler && npx wrangler d1 migrations apply hexatriage --remote --config wrangler.generated.toml",
+    "db:export:remote": "npm run render:wrangler && npx wrangler d1 export hexatriage --remote --config wrangler.generated.toml --output=./backup/hexatriage-backup.sql",
     "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {
