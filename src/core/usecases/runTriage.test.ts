@@ -47,6 +47,8 @@ test('caminho feliz abre rascunho de PR com RCA, blast radius e sem auto-merge',
   assert.equal(pr.branch, 'hexatriage/ch-7');
   assert.match(pr.body, /## Causa raiz \(RCA\)/);
   assert.match(pr.body, /`src\/totais\.ts`/);
+  assert.match(pr.body, /## Limitações/);
+  assert.match(pr.body, /## Checklist de revisão/);
   assert.match(pr.body, /Auto-merge desativado/);
   assert.equal(repository.commits.length, 1);
   assert.equal(repository.commits[0].branch, 'hexatriage/ch-7');

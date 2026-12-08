@@ -147,7 +147,7 @@ Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não s
 | **Pro Cloud (planejado)** | Times de engenharia | Serviço hospedado ainda não implementado | Preço não definido |
 | **Enterprise (planejado)** | Organizações | Requisitos e recursos ainda não implementados | Sem oferta comercial |
 
-> Pro Cloud e Enterprise são objetivos de produto, não serviços disponíveis neste momento. Este repositório não usa GitHub Actions nem publica imagens no GHCR; execute `npm run verify` e construa o container localmente.
+> Pro Cloud e Enterprise são objetivos de produto, não serviços disponíveis neste momento. Este repositório usa GitHub Actions para CI e deploy condicional, mas não publica imagens no GHCR; execute `npm run verify` e construa o container localmente.
 
 ## Arquitetura do código
 
