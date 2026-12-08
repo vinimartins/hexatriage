@@ -31,8 +31,11 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 ## O que foi entregue nesta etapa
 
 - **Fase 0**
+  - Linha canônica unificada em `origin/main`; `main` antiga preservada em branch/tag de backup.
+  - Configuração de D1/Access externalizada (`scripts/render-wrangler.mjs`); deploy reproducible com `npm run deploy`.
+  - Backup do D1 e migrations `0001`–`0004` aplicadas; produção migrada sem perda dos 4 incidentes.
   - Limite de falhas por IP: 10 falhas em 15 minutos, resposta 429 com `Retry-After`, para login e para assinatura inválida do webhook (`src/engine/rateLimiter.ts`).
-  - Modelo de ameaças com controles, estado de cada um e três lacunas declaradas (`docs/modelo-de-ameacas.md`).
+  - Modelo de ameaças com controles, estado de cada um e lacunas declaradas (`docs/modelo-de-ameacas.md`).
   - Container corrigido e validado.
 - **Fase 1 (parcial)**
   - Rate limit de login e webhook no Worker com contador no D1 e limpeza no healthcheck (lacuna L1 resolvida; a conta já usa os 5 cron triggers do plano gratuito).
@@ -44,7 +47,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 
 ## O que não foi feito e por quê
 
-- **Fase 2 (diagnóstico com modelo de linguagem):** exige escolha de provedor, uma chave de API ou um Ollama rodando, e um conjunto de casos com causa conhecida. Não tenho nenhum dos três, e inventar casos de avaliação geraria um número sem valor.
+- **Fase 2 (diagnóstico com modelo de linguagem):** parcial. O Ollama local e o conjunto sintético permitiram medir 7/10 (70%) no Gate 2. Falta o conjunto de 30 chamados reais anonimizados com causa confirmada pelo time; sem isso o gate não vale para uso real.
 - **Fase 3 (patch em sandbox):** depende de um diagnóstico confiável; sem G2, a geração de patch seria apenas texto plausível.
 - **Fase 4 (PR):** exige uma GitHub App ou token com escopo mínimo, criado pelo titular da conta. Não crio credenciais em nome de ninguém.
 - **Gate 1 e piloto:** exigem dados reais anonimizados e a avaliação de um tech lead.
@@ -64,7 +67,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
-- 116 testes passando, com checagem de tipos. Nenhuma chamada real feita: falta chave de API e o conjunto de avaliação do Gate 2.
+- 195 testes na linha canônica (194 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 
@@ -95,6 +98,6 @@ Continua dependendo de algo real: a execução da sandbox com isolamento de verd
 ## Atualização: Gate 2 medido (sintético)
 
 - Modelo local: `qwen2.5-coder` via Ollama, sem envio de dados a terceiros.
-- Resultado no conjunto de 10 casos sintéticos: 8/10 (80%). Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.**
+- Medição anterior: 8/10 (80%). Reexecução em 2026-12-07 na linha canônica: **7/10 (70%)**. Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.** O resultado fica em `evals/resultados/` (fora do git).
 - Falhas: `paginacao-ultima-pagina` e `promise-sem-await`.
 - Ainda falta: o mesmo teste com chamados reais anonimizados e causas confirmadas pelo time. Sem isso, o G2 não está validado para uso real.
