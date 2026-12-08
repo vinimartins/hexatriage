@@ -20,11 +20,12 @@ import { GitHubAdapter } from '../src/adapters/github/githubAdapter';
 import { DockerSandboxOps } from '../src/adapters/sandbox/dockerSandbox';
 import { SandboxRunner } from '../src/adapters/sandbox/sandboxRunner';
 import {
-  createDiagnosisModel,
-  createPatchCompleter,
+  createModels,
   ModelSelection,
   selectionFromEnv,
 } from '../src/adapters/llm/modelFactory';
+import { ModelBudget } from '../src/adapters/llm/budget';
+import { estimarCustoUsd, limitsFromEnv, RuntimeLimits } from '../src/adapters/llm/limits';
 import { createLanguageModelPort } from '../src/adapters/llm/patchPort';
 import { redactSensitiveData } from '../src/oss/piiRedactor';
 import { processarFila, ModoDaCelula } from '../src/core/usecases/processarFila';
@@ -194,12 +195,44 @@ async function main(): Promise<number> {
   }
 
   let selection: ModelSelection;
+  let limits: RuntimeLimits;
   try {
     selection = selectionFromEnv(process.env);
+    limits = limitsFromEnv(process.env);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Seleção de modelo inválida.');
+    console.error(error instanceof Error ? error.message : 'Configuração de modelo inválida.');
     return 2;
   }
+
+  const budget = new ModelBudget({ maxCalls: limits.maxCalls, maxTotalTokens: limits.maxTotalTokens });
+  const { diagnosis, complete } = createModels(selection, {
+    budget,
+    limit: limits,
+    onUsage: (usage) => {
+      const custo = estimarCustoUsd(usage, limits);
+      console.error(
+        JSON.stringify({
+          event: 'model_usage',
+          provider: selection.provider,
+          model: selection.model,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          ...(custo === undefined ? {} : { estimatedCostUsd: custo }),
+        })
+      );
+    },
+    onRedaction: (event) => {
+      console.error(
+        JSON.stringify({
+          event: 'pii_redacted',
+          scope: event.scope,
+          path: event.path,
+          totalMatches: event.totalMatches,
+          categories: event.categories,
+        })
+      );
+    },
+  });
 
   const connection = await connectStdioToolCaller({
     command: config.connector.command,
@@ -216,20 +249,8 @@ async function main(): Promise<number> {
     });
     const redact = redator();
     const model = createLanguageModelPort({
-      diagnoser: createDiagnosisModel(selection, {
-        onRedaction: (event) => {
-          console.error(
-            JSON.stringify({
-              event: 'pii_redacted',
-              scope: event.scope,
-              path: event.path,
-              totalMatches: event.totalMatches,
-              categories: event.categories,
-            })
-          );
-        },
-      }),
-      complete: createPatchCompleter(selection),
+      diagnoser: diagnosis,
+      complete,
       redact,
     });
     const sandbox = new SandboxRunner(
@@ -257,6 +278,10 @@ async function main(): Promise<number> {
     for (const resultado of resultados) {
       console.log(`${resultado.ticketId}\t${resultado.status}\t${resultado.detalhe}`);
     }
+    const consumo = budget.snapshot();
+    console.error(
+      JSON.stringify({ event: 'model_budget', calls: consumo.calls, tokens: consumo.tokens })
+    );
     return resultados.some((resultado) => resultado.status === 'erro') ? 1 : 0;
   } finally {
     await connection.close();

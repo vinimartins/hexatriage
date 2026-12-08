@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { envCredentialSource, MissingCredentialError, CredentialSource } from './credentials';
 import { buildDiagnosisPrompt, parseDiagnosis } from './diagnosisProtocol';
 import { AnthropicDiagnosisModel, FetchLike, OpenAiDiagnosisModel, ProviderError } from './providers';
-import { createPatchCompleter } from './modelFactory';
+import { createModels, createPatchCompleter } from './modelFactory';
+import { ModelBudget, TokenUsage } from './budget';
 import { LocalDiagnosisModel } from './localProvider';
 import { RedactingDiagnosisModel, RedactionEvent } from './redactingModel';
 
@@ -178,4 +179,59 @@ test('modelo local também completa texto com o system recebido', async () => {
   const body = JSON.parse(String(captured[0].init.body));
   assert.equal(body.messages[0].content, 'SISTEMA');
   assert.equal(body.messages[1].content, 'USUARIO');
+});
+
+test('consumo do Anthropic é registrado sem prompt nem resposta', async () => {
+  const usages: TokenUsage[] = [];
+  const provider = new AnthropicDiagnosisModel({
+    model: 'claude-sonnet-5-5',
+    credentials,
+    onUsage: (usage) => usages.push(usage),
+    fetch: fakeFetch(
+      200,
+      { ...anthropicReply('ok'), usage: { input_tokens: 120, output_tokens: 30 } },
+      []
+    ),
+  });
+
+  await provider.complete('SISTEMA', 'USUARIO');
+  assert.deepEqual(usages, [{ inputTokens: 120, outputTokens: 30 }]);
+});
+
+test('consumo do OpenAI usa prompt_tokens e completion_tokens', async () => {
+  const usages: TokenUsage[] = [];
+  const provider = new OpenAiDiagnosisModel({
+    model: 'modelo-configurado',
+    credentials: { provider: 'openai', getApiKey: () => FAKE_KEY },
+    onUsage: (usage) => usages.push(usage),
+    fetch: fakeFetch(
+      200,
+      { ...openAiReply('ok'), usage: { prompt_tokens: 44, completion_tokens: 12 } },
+      []
+    ),
+  });
+
+  await provider.complete('SISTEMA', 'USUARIO');
+  assert.deepEqual(usages, [{ inputTokens: 44, outputTokens: 12 }]);
+});
+
+test('diagnóstico e patch compartilham o mesmo orçamento', async () => {  const captured: Array<{ url: string; init: RequestInit }> = [];
+  const budget = new ModelBudget({ maxCalls: 1, maxTotalTokens: 1000 });
+  const { diagnosis, complete } = createModels(
+    { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    {
+      env: { ANTHROPIC_API_KEY: FAKE_KEY },
+      budget,
+      fetch: fakeFetch(
+        200,
+        { ...anthropicReply('{"rootCause":"ok","blastRadiusFiles":[]}'), usage: { input_tokens: 10, output_tokens: 5 } },
+        captured
+      ),
+    }
+  );
+
+  await diagnosis.diagnose(ticket, files);
+  await assert.rejects(complete('SISTEMA', 'USUARIO'), /Orçamento de chamadas esgotado/);
+  assert.equal(captured.length, 1, 'a segunda chamada nem chega ao provedor');
+  assert.deepEqual(budget.snapshot(), { calls: 1, tokens: 15 });
 });

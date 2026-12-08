@@ -61,6 +61,12 @@ campos inválidos.
 | `HEXATRIAGE_MODEL` | Nome do modelo no provedor escolhido |
 | `OLLAMA_BASE_URL` | Opcional; padrão `http://127.0.0.1:11434` |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` | Chave do provedor, quando aplicável |
+| `HEXATRIAGE_TIMEOUT_MS` | Tempo máximo por chamada ao modelo |
+| `HEXATRIAGE_MAX_OUTPUT_TOKENS` | Tokens de saída por chamada |
+| `HEXATRIAGE_MAX_CALLS` | Chamadas ao modelo por execução (padrão 50) |
+| `HEXATRIAGE_MAX_TOKENS` | Entrada + saída por execução (padrão 1.000.000) |
+| `HEXATRIAGE_PRICE_INPUT_PER_MTOK` | Preço em USD por milhão de tokens de entrada, para estimar custo |
+| `HEXATRIAGE_PRICE_OUTPUT_PER_MTOK` | Preço em USD por milhão de tokens de saída, para estimar custo |
 
 Nenhuma chave é lida do arquivo de configuração nem impressa em log.
 
@@ -76,5 +82,10 @@ Nenhuma chave é lida do arquivo de configuração nem impressa em log.
 
 - Cada evento de redação vira uma linha JSON em `stderr` com escopo, caminho, contagem e
   categorias — sem o texto original.
+- Cada chamada concluída ao modelo emite `{"event":"model_usage",...}` com tokens de entrada
+  e saída; se os preços estiverem configurados, inclui `estimatedCostUsd`.
+- Ao final, `{"event":"model_budget","calls":...,"tokens":...}` mostra o consumo da execução.
+- O teto de chamadas e de tokens é verificado antes de cada requisição; ao estourar, a
+  próxima chamada falha e o item da fila vira `erro`, sem interromper os demais.
 - Resultados da fila são gravados em `fila.resultados`, um por linha, no formato
   `{ "ticketId", "status", "detalhe" }`, com status `planejado`, `pr_aberto`, `escalado` ou `erro`.

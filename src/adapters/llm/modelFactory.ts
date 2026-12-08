@@ -1,6 +1,7 @@
 // Seleção de provedor a partir da configuração do operador. Toda chamada passa pelo redator.
 // Nunca ecoa valores de configuração em erros: uma variável mal colocada pode conter uma chave.
 
+import type { ModelBudget, TokenUsage } from './budget';
 import { envCredentialSource } from './credentials';
 import { DeepSeekDiagnosisModel } from './deepseekProvider';
 import { LocalDiagnosisModel } from './localProvider';
@@ -11,6 +12,7 @@ import {
   OpenAiDiagnosisModel,
 } from './providers';
 import type { CompleteText } from './patchPort';
+import type { RuntimeLimits } from './limits';
 import { DiagnosisModel, RedactingDiagnosisModel, RedactionEvent } from './redactingModel';
 
 export const PROVIDER_NAMES = ['anthropic', 'openai', 'deepseek', 'ollama'] as const;
@@ -26,6 +28,11 @@ export interface FactoryOptions {
   env?: NodeJS.ProcessEnv;
   fetch?: FetchLike;
   onRedaction?: (event: RedactionEvent) => void;
+  /** Teto de custo compartilhado entre diagnóstico e patch. */
+  budget?: ModelBudget;
+  /** Consumo por chamada, sem prompt nem resposta. */
+  onUsage?: (usage: TokenUsage) => void;
+  limit?: Pick<RuntimeLimits, 'timeoutMs' | 'maxOutputTokens'>;
 }
 
 function isProviderName(value: string): value is ProviderName {
@@ -52,30 +59,37 @@ type ProviderModel = DiagnosisModel & CompletionModel;
 /** Instancia o provedor escolhido, sem nenhum wrapper de redação. */
 function createProvider(selection: ModelSelection, options: FactoryOptions = {}): ProviderModel {
   const env = options.env ?? process.env;
+  const comuns = {
+    fetch: options.fetch,
+    timeoutMs: options.limit?.timeoutMs,
+    maxOutputTokens: options.limit?.maxOutputTokens,
+    onUsage: options.onUsage,
+    budget: options.budget,
+  };
   switch (selection.provider) {
     case 'anthropic':
       return new AnthropicDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('anthropic', 'ANTHROPIC_API_KEY', env),
-        fetch: options.fetch,
+        ...comuns,
       });
     case 'openai':
       return new OpenAiDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('openai', 'OPENAI_API_KEY', env),
-        fetch: options.fetch,
+        ...comuns,
       });
     case 'deepseek':
       return new DeepSeekDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('deepseek', 'DEEPSEEK_API_KEY', env),
-        fetch: options.fetch,
+        ...comuns,
       });
     case 'ollama':
       return new LocalDiagnosisModel({
         model: selection.model,
         baseUrl: selection.baseUrl,
-        fetch: options.fetch,
+        ...comuns,
       });
   }
 }
@@ -106,4 +120,20 @@ export function createPatchCompleter(
 ): CompleteText {
   const model = createCompletionModel(selection, options);
   return (system, user) => model.complete(system, user);
+}
+
+/**
+ * Cria diagnóstico e patch sobre a mesma instância de provedor, para que os
+ * dois compartilhem orçamento e contagem de uso. O diagnóstico sai redigido;
+ * o patch é redigido em `createLanguageModelPort` antes de chegar aqui.
+ */
+export function createModels(
+  selection: ModelSelection,
+  options: FactoryOptions = {}
+): { diagnosis: DiagnosisModel; complete: CompleteText } {
+  const provider = createProvider(selection, options);
+  return {
+    diagnosis: new RedactingDiagnosisModel(provider, options.onRedaction ?? (() => {})),
+    complete: (system, user) => provider.complete(system, user),
+  };
 }

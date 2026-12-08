@@ -72,7 +72,8 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
-- 215 testes na linha canônica (214 passando, 1 skip), com checagem de tipos.
+- Custo controlado: teto configurável de tempo, tokens de saída, chamadas e tokens totais por execução; consumo logado sem prompt nem dado do chamado e custo estimado só com preço informado pelo operador.
+- 228 testes na linha canônica (227 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 
@@ -88,6 +89,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - PR sempre com `draft: true` no tipo; política de evidência antes de qualquer escrita; redação no título, corpo e commit.
 - `cli/processar-fila.ts` liga conector MCP, modelo real, GitHub e sandbox Docker ao caso de uso. Padrão `planejar`; `executar` exige `--confirmar` e só abre rascunho.
 - Diagnóstico e patch usam o mesmo provedor selecionado por `HEXATRIAGE_PROVIDER`/`HEXATRIAGE_MODEL`; todo texto enviado passa pelo redator.
+- Orçamento compartilhado entre diagnóstico e patch: a chamada que excederia o teto nem chega ao provedor.
 - Adapters falsos em `src/testing/fakesTriagem.ts`; demonstração com `npm run simular`.
 
 Ainda falta, com credenciais reais: GitHub App (criada pelo titular), execução da sandbox em um chamado real e avaliação com casos reais (Gates 1 a 4).

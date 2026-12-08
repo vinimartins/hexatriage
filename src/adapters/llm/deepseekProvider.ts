@@ -2,6 +2,7 @@
 // específicos da OpenAI (store, max_completion_tokens): usa max_tokens, que é o campo aceito pelo DeepSeek.
 
 import type { Ticket } from '../../core/ports/triagePorts';
+import type { ModelBudget, TokenUsage } from './budget';
 import type { CredentialSource } from './credentials';
 import { buildDiagnosisPrompt, ContextFile, Diagnosis, parseDiagnosis, SYSTEM_PROMPT } from './diagnosisProtocol';
 import { FetchLike, CompletionModel, ProviderError } from './providers';
@@ -14,6 +15,8 @@ export interface DeepSeekOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
   maxOutputTokens?: number;
+  onUsage?: (usage: TokenUsage) => void;
+  budget?: ModelBudget;
 }
 
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
@@ -43,6 +46,7 @@ export class DeepSeekDiagnosisModel implements DiagnosisModel, CompletionModel {
   }
 
   async complete(system: string, user: string): Promise<string> {
+    this.options.budget?.beforeCall();
     const response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -62,7 +66,18 @@ export class DeepSeekDiagnosisModel implements DiagnosisModel, CompletionModel {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new ProviderError('deepseek', response.status);
-    const body = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+    const body = (await response.json()) as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    this.options.onUsage?.({
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+    });
+    this.options.budget?.record({
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+    });
     const text = body.choices?.[0]?.message?.content;
     if (typeof text !== 'string') throw new Error('Resposta do DeepSeek sem texto.');
     return text;

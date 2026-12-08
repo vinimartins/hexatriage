@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { MissingCredentialError, envCredentialSource } from './credentials';
 import { DeepSeekDiagnosisModel } from './deepseekProvider';
 import { createDiagnosisModel } from './modelFactory';
+import type { TokenUsage } from './budget';
 import type { FetchLike } from './providers';
 
 const CPF = '111.444.777-35';
@@ -88,4 +89,17 @@ test('DeepSeek também completa texto com o system recebido', async () => {
   const body = JSON.parse(String(captured[0].init.body));
   assert.equal(body.messages[0].content, 'SISTEMA');
   assert.equal(body.messages[1].content, 'USUARIO');
+});
+
+test('DeepSeek registra consumo com prompt_tokens e completion_tokens', async () => {
+  const usages: TokenUsage[] = [];
+  const model = new DeepSeekDiagnosisModel({
+    model: 'deepseek-v4-flash',
+    credentials: envCredentialSource('deepseek', 'DEEPSEEK_API_KEY', { DEEPSEEK_API_KEY: KEY }),
+    onUsage: (usage) => usages.push(usage),
+    fetch: fakeFetch({ ...reply('ok'), usage: { prompt_tokens: 21, completion_tokens: 7 } }, []),
+  });
+
+  await model.complete('SISTEMA', 'USUARIO');
+  assert.deepEqual(usages, [{ inputTokens: 21, outputTokens: 7 }]);
 });

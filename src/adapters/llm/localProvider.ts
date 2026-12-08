@@ -2,6 +2,7 @@
 // Se a URL base apontar para outra máquina, os dados saem da máquina local: a documentação deve dizer isso.
 
 import type { Ticket } from '../../core/ports/triagePorts';
+import type { ModelBudget, TokenUsage } from './budget';
 import { buildDiagnosisPrompt, ContextFile, Diagnosis, parseDiagnosis, SYSTEM_PROMPT } from './diagnosisProtocol';
 import { FetchLike, CompletionModel, ProviderError } from './providers';
 import type { DiagnosisModel } from './redactingModel';
@@ -12,6 +13,8 @@ export interface LocalModelOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
   maxOutputTokens?: number;
+  onUsage?: (usage: TokenUsage) => void;
+  budget?: ModelBudget;
 }
 
 const DEFAULT_BASE_URL = 'http://localhost:11434';
@@ -58,6 +61,7 @@ export class LocalDiagnosisModel implements DiagnosisModel, CompletionModel {
   }
 
   async complete(system: string, user: string): Promise<string> {
+    this.options.budget?.beforeCall();
     const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -74,7 +78,19 @@ export class LocalDiagnosisModel implements DiagnosisModel, CompletionModel {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new ProviderError('ollama', response.status);
-    const body = (await response.json()) as { message?: { content?: unknown } };
+    const body = (await response.json()) as {
+      message?: { content?: unknown };
+      prompt_eval_count?: number;
+      eval_count?: number;
+    };
+    this.options.onUsage?.({
+      inputTokens: body.prompt_eval_count ?? 0,
+      outputTokens: body.eval_count ?? 0,
+    });
+    this.options.budget?.record({
+      inputTokens: body.prompt_eval_count ?? 0,
+      outputTokens: body.eval_count ?? 0,
+    });
     const text = body.message?.content;
     if (typeof text !== 'string') throw new Error('Resposta do modelo local sem texto.');
     return text;

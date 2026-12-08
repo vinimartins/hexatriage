@@ -243,6 +243,7 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Deploy de proxy/observabilidade | Worker `9c809cb3-956a-4f1b-81f6-21dc0e07aa47`; `/api/metrics` 401 sem auth; log JSON `webhook_rejected` confirmado no `wrangler tail`; bucket de teste limpo |
 | 2026-12-07 | Dependabot | `actions/checkout` v7 e `framer-motion` 15 integrados; `@types/node` 26 e `lucide-react` 1.x recusados com justificativa; `actions/setup-node` v7 bloqueado por falta do escopo `workflow` no token do `gh` |
 | 2026-12-07 | Fase 2.2/3.1 — fila real | `cli/processar-fila.ts` + `npm run processar-fila`; provedores expõem `complete()` para o patch; padrão `planejar`, `executar` exige `--confirmar`; config validada antes de qualquer conexão |
+| 2026-12-07 | Fase 3.6 — custo por execução | Teto configurável de tempo, tokens de saída, chamadas e tokens totais; log `model_usage` sem prompt nem dado do chamado; custo estimado só quando o operador informa o preço |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
 | — | `actions/setup-node` v7 | Bloqueado: o token do `gh` não tem escopo `workflow` para mesclar mudanças em `.github/workflows` |
 | 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |
