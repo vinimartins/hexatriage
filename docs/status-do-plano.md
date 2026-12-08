@@ -45,7 +45,8 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
   - Relatório Markdown ordenado por prioridade (`src/core/domain/triageReport.ts`).
   - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
 - **Fase 4 (parcial, só o que não depende de dados reais)**
-  - Sandbox com imagem fixada por digest, `--read-only`, `--cpus 1`, sem rede, sem capacidades, `no-new-privileges`, limites de memória/processos e `/tmp` em tmpfs.
+  - Sandbox com imagem fixada por digest, `--read-only`, `--cpus 1`, sem rede, sem capacidades, `no-new-privileges`, limites de memória/processos, `/tmp` em tmpfs e cópia descartável que exclui `.env*`, `.npmrc`, `.netrc`, `.git-credentials`, chaves e certificados.
+  - Guarda de integridade dos testes: patch que esvazia arquivo de teste, usa `.only` ou reduz a quantidade de declarações escala para humano antes da sandbox.
   - Testes de prompt injection para chamado e conteúdo de arquivo (delimitadores não podem ser fechados pelo dado).
 - **Premissa de segurança**
   - Auto-merge registrado como decisão na seção 7 do plano.
@@ -73,7 +74,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
 - Custo controlado: teto configurável de tempo, tokens de saída, chamadas e tokens totais por execução; consumo logado sem prompt nem dado do chamado e custo estimado só com preço informado pelo operador.
-- 228 testes na linha canônica (227 passando, 1 skip), com checagem de tipos.
+- 237 testes na linha canônica (236 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 

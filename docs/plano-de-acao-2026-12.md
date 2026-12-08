@@ -244,6 +244,8 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Dependabot | `actions/checkout` v7 e `framer-motion` 15 integrados; `@types/node` 26 e `lucide-react` 1.x recusados com justificativa; `actions/setup-node` v7 bloqueado por falta do escopo `workflow` no token do `gh` |
 | 2026-12-07 | Fase 2.2/3.1 — fila real | `cli/processar-fila.ts` + `npm run processar-fila`; provedores expõem `complete()` para o patch; padrão `planejar`, `executar` exige `--confirmar`; config validada antes de qualquer conexão |
 | 2026-12-07 | Fase 3.6 — custo por execução | Teto configurável de tempo, tokens de saída, chamadas e tokens totais; log `model_usage` sem prompt nem dado do chamado; custo estimado só quando o operador informa o preço |
+| 2026-12-07 | Fase 4.4 — integridade dos testes | Patch que esvazia teste, usa `.only` ou reduz declarações escala antes da sandbox |
+| 2026-12-07 | Fase 4.1 — segredos na cópia | `.npmrc`, `.netrc`, `.git-credentials`, `.pypirc`, `.yarnrc.yml`, `id_rsa`, `id_ed25519`, `.jks` e `.keystore` também ficam fora do workspace |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
 | — | `actions/setup-node` v7 | Bloqueado: o token do `gh` não tem escopo `workflow` para mesclar mudanças em `.github/workflows` |
 | 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |

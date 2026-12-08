@@ -30,10 +30,10 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 | T4 | Token em texto claro no navegador | Cookie `HttpOnly` assinado com expiração de 30 dias | Implementado |
 | T5 | Token de admin fraco | Recusa de token com menos de 32 caracteres | Implementado |
 | T6 | Vazamento de dados pessoais em log | Logs estruturados apenas com metadados (rota, desfecho, status e latência); nenhum payload, token, IP ou texto de chamado; redação heurística de CPF, CNPJ, e-mail, JWT e chaves | Parcial: a redação é heurística (`src/oss/piiRedactor.ts`); os logs não carregam conteúdo |
-| T7 | Vazamento de dados ao provedor de modelo | Redação antes do envio (fase 2) | **Pendente** |
-| T8 | Prompt injection no conteúdo do chamado | Conteúdo tratado como dado; saída do modelo validada por esquema; nenhuma ação a partir do texto | **Pendente** (fases 2 e 3) |
-| T9 | Patch malicioso ou que remove testes | Verificação de escopo (Blast Radius), revisão humana obrigatória, política de PR | Política implementada; verificação de escopo **pendente** (fase 3) |
-| T10 | Execução de código do projeto alvo | Sandbox com limites de tempo, memória e rede; sem segredos do operador no ambiente | **Pendente** (fase 3) |
+| T7 | Vazamento de dados ao provedor de modelo | Redação antes do envio, tanto no diagnóstico quanto no patch; logs só com contagem e categoria | Parcial: a redação é heurística |
+| T8 | Prompt injection no conteúdo do chamado | Conteúdo tratado como dado e delimitado; marcadores internos removidos; saída validada por esquema; nenhuma ação a partir do texto; testes com chamado e arquivo maliciosos | Implementado nas fases 2 e 3; reduz, não elimina |
+| T9 | Patch malicioso ou que remove testes | Verificação de escopo (Blast Radius), guarda de integridade dos testes (`.only`, arquivo esvaziado, menos declarações), revisão humana obrigatória e política de PR | Implementado na CLI; revisão humana continua obrigatória |
+| T10 | Execução de código do projeto alvo | Cópia descartável, sem rede, `--read-only`, sem capacidades, `no-new-privileges`, limites de memória/CPU/PIDs, `/tmp` em tmpfs, timeout e remoção de segredos (`.env*`, `.npmrc`, `.netrc`, `.git-credentials`, chaves) | Implementado; falta validação em projeto real |
 | T11 | Credencial de GitHub com escopo excessivo | GitHub App ou token de escopo mínimo | **Pendente** (fase 4) |
 | T12 | Merge automático não revisado | Auto-merge desligado por padrão; liberação somente pelo administrador do repositório do cliente, com condições mínimas (ver `docs/plano-de-produto.md`, seção 7) | Política implementada no domínio (`src/core/domain/pullRequestPolicy.ts`); liberação **pendente** |
 | T13 | Dependência com vulnerabilidade conhecida | `npm audit` sem achados; atualização do `zod` transitivo | Implementado no estado atual; revisar a cada mudança |

@@ -13,6 +13,7 @@ import {
   TriageState,
 } from '../domain/itilTriage';
 import { evaluatePullRequestEvidence, PullRequestPolicyViolation } from '../domain/pullRequestPolicy';
+import { evaluateTestIntegrity } from '../domain/testIntegrity';
 import type {
   FileChange,
   LanguageModelPort,
@@ -128,6 +129,19 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
       falhas += 1;
       if (falhas >= MAX_TRIAGE_FAILURES) {
         return escalate(state, `patch inválido após ${falhas} tentativas: ${fora.length > 0 ? 'arquivos fora do escopo' : 'patch vazio'}`);
+      }
+      state = transitionTriage(state, 'failed');
+      continue;
+    }
+
+    const integridade = evaluateTestIntegrity(
+      proposto,
+      new Map(arquivos.map((arquivo) => [arquivo.path, arquivo.content]))
+    );
+    if (!integridade.allowed) {
+      falhas += 1;
+      if (falhas >= MAX_TRIAGE_FAILURES) {
+        return escalate(state, `patch remove ou enfraquece testes após ${falhas} tentativas: ${integridade.reason}`);
       }
       state = transitionTriage(state, 'failed');
       continue;

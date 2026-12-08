@@ -14,6 +14,7 @@ async function projetoDeExemplo(): Promise<string> {
   await writeFile(join(raiz, 'src', 'a.test.js'), "const t=require('node:test');const a=require('node:assert');t('ok',()=>a.equal(1,1));\n");
   await writeFile(join(raiz, '.env'), 'SEGREDO=nao-copiar\n');
   await writeFile(join(raiz, '.env.example'), 'EXEMPLO=sim\n');
+  await writeFile(join(raiz, '.npmrc'), '//registry.example/:_authToken=nao-copiar\n');
   await mkdir(join(raiz, '.git'), { recursive: true });
   await writeFile(join(raiz, '.git', 'HEAD'), 'ref');
   return raiz;
@@ -24,6 +25,12 @@ test('classificação de segredos: .env e chaves são segredos, .env.example nã
   assert.equal(ehSegredo('.env.production'), true);
   assert.equal(ehSegredo('.dev.vars'), true);
   assert.equal(ehSegredo('server.key'), true);
+  assert.equal(ehSegredo('.npmrc'), true);
+  assert.equal(ehSegredo('.netrc'), true);
+  assert.equal(ehSegredo('.git-credentials'), true);
+  assert.equal(ehSegredo('.yarnrc.yml'), true);
+  assert.equal(ehSegredo('id_ed25519'), true);
+  assert.equal(ehSegredo('release.jks'), true);
   assert.equal(ehSegredo('.env.example'), false);
   assert.equal(ehSegredo('index.ts'), false);
 });
@@ -68,6 +75,7 @@ test('cópia do workspace não leva .env, .git nem o original é alterado', asyn
   try {
     await access(join(dir, 'package.json'));
     await assert.rejects(access(join(dir, '.env')));
+    await assert.rejects(access(join(dir, '.npmrc')));
     await assert.rejects(access(join(dir, '.git')));
     await access(join(dir, '.env.example'));
     await ops.writeFile(dir, 'src/a.test.js', 'alterado');

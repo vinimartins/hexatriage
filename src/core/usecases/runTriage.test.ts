@@ -110,3 +110,46 @@ test('chamado inexistente propaga erro do adapter de chamados', async () => {
   const { deps } = montar({ tickets: { fetchTicket: async () => { throw new Error('chamado não encontrado'); } } });
   await assert.rejects(runTriage({ ticketId: 'X', candidatePaths: [] }, deps), /não encontrado/);
 });
+
+test('patch que remove testes escala sem chamar a sandbox', async () => {
+  const comTeste = {
+    'src/totais.ts': 'export const total = 0;',
+    'src/totais.test.ts': "test('soma', () => {});\ntest('zero', () => {});",
+  };
+  const diag = { rootCause: 'Soma errada', blastRadiusFiles: ['src/totais.ts', 'src/totais.test.ts'] };
+  const patchQueRemove = [
+    { path: 'src/totais.ts', content: 'export const total = 1;' },
+    { path: 'src/totais.test.ts', content: "test('soma', () => {});" },
+  ];
+  const model = new FakeLanguageModel(diag, [patchQueRemove]);
+  const repository = new FakeRepository(comTeste);
+  const sandbox = new FakeSandbox([{ passed: true, summary: 'nunca deveria rodar' }]);
+  const { deps, pullRequests } = montar({ model, repository, sandbox });
+
+  const resultado = await runTriage({ ticketId: 'CH-7', candidatePaths: Object.keys(comTeste) }, deps);
+
+  assert.equal(resultado.status, 'escalated');
+  if (resultado.status === 'escalated') assert.match(resultado.reason, /remove ou enfraquece testes/);
+  assert.equal(sandbox.chamadas, 0, 'a sandbox não valida patch que apaga teste');
+  assert.equal(pullRequests.abertos.length, 0);
+  assert.equal(model.propostas, 3);
+});
+
+test('patch que adiciona teste continua até o PR', async () => {
+  const comTeste = {
+    'src/totais.ts': 'export const total = 0;',
+    'src/totais.test.ts': "test('soma', () => {});",
+  };
+  const diag = { rootCause: 'Soma errada', blastRadiusFiles: ['src/totais.ts', 'src/totais.test.ts'] };
+  const patchQueSoma = [
+    { path: 'src/totais.ts', content: 'export const total = 1;' },
+    { path: 'src/totais.test.ts', content: "test('soma', () => {});\ntest('zero', () => {});" },
+  ];
+  const model = new FakeLanguageModel(diag, [patchQueSoma]);
+  const repository = new FakeRepository(comTeste);
+  const { deps, pullRequests } = montar({ model, repository });
+
+  const resultado = await runTriage({ ticketId: 'CH-7', candidatePaths: Object.keys(comTeste) }, deps);
+  assert.equal(resultado.status, 'pr_opened');
+  assert.equal(pullRequests.abertos.length, 1);
+});
