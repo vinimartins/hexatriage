@@ -275,16 +275,16 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // A conta está no limite de cron triggers do plano gratuito. A limpeza roda
+    // no healthcheck (chamado por monitores) em vez de depender de um cron.
+    if (new URL(request.url).pathname === '/api/healthz') {
+      ctx.waitUntil(
+        pruneRateLimitBuckets(env.DB).catch(() => {
+          console.error('[hexatriage] falha ao limpar contadores de falhas antigos.');
+        })
+      );
+    }
     return handleRequest(request, env);
-  },
-
-  /** Cron diário: remove contadores de falhas antigos, sem tocar em incidentes. */
-  scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(
-      pruneRateLimitBuckets(env.DB).catch(() => {
-        console.error('[hexatriage] falha ao limpar contadores de falhas antigos.');
-      })
-    );
   },
 };

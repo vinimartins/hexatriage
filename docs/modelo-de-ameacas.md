@@ -40,7 +40,7 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 
 ## Lacunas conhecidas
 
-- **L1 — Limite de falhas no Worker (resolvido em 2026-12-07).** O contador agora vive no D1 (`rate_limit_failures`), compartilhado entre isolates. A chave é o hash de rota+IP, sem guardar o IP em claro; falhas de login e de assinatura contam, sucessos limpam o contador. Se o D1 estiver indisponível, o limitador falha aberto para não bloquear tráfego legítimo; HMAC e token continuam sendo os controles primários. Um cron diário remove contadores com mais de 24 h.
+- **L1 — Limite de falhas no Worker (resolvido em 2026-12-07).** O contador agora vive no D1 (`rate_limit_failures`), compartilhado entre isolates. A chave é o hash de rota+IP, sem guardar o IP em claro; falhas de login e de assinatura contam, sucessos limpam o contador. Se o D1 estiver indisponível, o limitador falha aberto para não bloquear tráfego legítimo; HMAC e token continuam sendo os controles primários. A limpeza de contadores com mais de 24 h roda junto do healthcheck, porque a conta já usa os 5 cron triggers do plano gratuito.
 - **L2 — IP atrás de proxy.** O limitador usa o endereço de socket. Atrás de um proxy reverso, todos os clientes aparecem com o IP do proxy, o que bloqueia mais do que deveria. **Ação:** o operador deve configurar o proxy para tratar `X-Forwarded-For` apenas do próprio proxy. Ainda não há suporte a essa configuração.
 - **L3 — Redação de PII é heurística.** Não substitui revisão de dados sensíveis antes de compartilhar qualquer conteúdo.
 
