@@ -22,7 +22,22 @@ Ao verificar, registrar a data e a URL da fonte primária neste documento.
 ```bash
 ANTHROPIC_API_KEY=   # chave do Console da Anthropic
 OPENAI_API_KEY=      # chave de API da OpenAI
+
+# Teto de custo por execução (opcionais; padrões entre parênteses)
+HEXATRIAGE_TIMEOUT_MS=            # tempo máximo por chamada (padrão do provedor)
+HEXATRIAGE_MAX_OUTPUT_TOKENS=     # tokens de saída por chamada (padrão do provedor)
+HEXATRIAGE_MAX_CALLS=50           # chamadas ao modelo por execução
+HEXATRIAGE_MAX_TOKENS=1000000     # tokens de entrada + saída por execução
+HEXATRIAGE_PRICE_INPUT_PER_MTOK=  # preço em USD por milhão de tokens de entrada
+HEXATRIAGE_PRICE_OUTPUT_PER_MTOK= # preço em USD por milhão de tokens de saída
 ```
+
+O orçamento é verificado antes de cada chamada. Ao atingir o teto, a chamada
+seguinte falha com `BudgetExceededError`; a resposta que chegou dentro do
+orçamento não é descartada. O consumo é registrado em `stderr` como
+`{"event":"model_usage","inputTokens":...,"outputTokens":...}`, sem prompt,
+resposta ou dado do chamado. Quando os dois preços são informados, o log inclui
+`estimatedCostUsd`; sem eles, nenhum valor em dinheiro é inventado.
 
 O modelo é definido pelo operador ao criar o adaptador. Não há modelo padrão para a OpenAI, para que a escolha seja explícita.
 

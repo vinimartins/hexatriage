@@ -3,6 +3,7 @@
 
 import type { Ticket } from '../../core/ports/triagePorts';
 import { buildDiagnosisPrompt, ContextFile, Diagnosis, parseDiagnosis, SYSTEM_PROMPT } from './diagnosisProtocol';
+import type { ModelBudget, TokenUsage } from './budget';
 import type { CredentialSource } from './credentials';
 import type { DiagnosisModel } from './redactingModel';
 
@@ -19,6 +20,10 @@ export interface ProviderOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
   maxOutputTokens?: number;
+  /** Recebe o consumo de cada chamada concluída. Nunca recebe prompt nem resposta. */
+  onUsage?: (usage: TokenUsage) => void;
+  /** Bloqueia a próxima chamada quando o teto de custo foi atingido. */
+  budget?: ModelBudget;
 }
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -61,6 +66,15 @@ abstract class BaseProvider implements DiagnosisModel, CompletionModel {
   protected signal(): AbortSignal {
     return AbortSignal.timeout(this.timeoutMs);
   }
+
+  protected beginCall(): void {
+    this.options.budget?.beforeCall();
+  }
+
+  protected recordUsage(usage: TokenUsage): void {
+    this.options.onUsage?.(usage);
+    this.options.budget?.record(usage);
+  }
 }
 
 export class AnthropicDiagnosisModel extends BaseProvider {
@@ -69,6 +83,7 @@ export class AnthropicDiagnosisModel extends BaseProvider {
   }
 
   protected async completeWithSystem(system: string, user: string): Promise<string> {
+    this.beginCall();
     const response = await this.fetchImpl('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -85,7 +100,14 @@ export class AnthropicDiagnosisModel extends BaseProvider {
       signal: this.signal(),
     });
     if (!response.ok) throw new ProviderError('anthropic', response.status);
-    const body = (await response.json()) as { content?: Array<{ type?: string; text?: string }> };
+    const body = (await response.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    this.recordUsage({
+      inputTokens: body.usage?.input_tokens ?? 0,
+      outputTokens: body.usage?.output_tokens ?? 0,
+    });
     const text = body.content?.find((block) => block.type === 'text')?.text;
     if (typeof text !== 'string') throw new Error('Resposta do provedor sem texto.');
     return text;
@@ -98,6 +120,7 @@ export class OpenAiDiagnosisModel extends BaseProvider {
   }
 
   protected async completeWithSystem(system: string, user: string): Promise<string> {
+    this.beginCall();
     const response = await this.fetchImpl('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -117,7 +140,14 @@ export class OpenAiDiagnosisModel extends BaseProvider {
       signal: this.signal(),
     });
     if (!response.ok) throw new ProviderError('openai', response.status);
-    const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const body = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    this.recordUsage({
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+    });
     const text = body.choices?.[0]?.message?.content;
     if (typeof text !== 'string') throw new Error('Resposta do provedor sem texto.');
     return text;
