@@ -34,10 +34,20 @@ export function ehSegredo(nome: string): boolean {
     nome.startsWith('.env.') ||
     nome === '.dev.vars' ||
     nome.startsWith('.dev.vars.') ||
+    nome === '.npmrc' ||
+    nome === '.netrc' ||
+    nome === '.git-credentials' ||
+    nome === '.pypirc' ||
+    nome === '.yarnrc.yml' ||
+    nome === '.htpasswd' ||
+    nome === 'id_rsa' ||
+    nome === 'id_ed25519' ||
     nome.endsWith('.pem') ||
     nome.endsWith('.key') ||
     nome.endsWith('.p12') ||
     nome.endsWith('.pfx') ||
+    nome.endsWith('.jks') ||
+    nome.endsWith('.keystore') ||
     nome === 'auth.json'
   );
 }
