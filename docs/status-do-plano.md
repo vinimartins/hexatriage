@@ -74,7 +74,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
 - Custo controlado: teto configurável de tempo, tokens de saída, chamadas e tokens totais por execução; consumo logado sem prompt nem dado do chamado e custo estimado só com preço informado pelo operador.
-- 237 testes na linha canônica (236 passando, 1 skip), com checagem de tipos.
+- 242 testes na linha canônica (241 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 

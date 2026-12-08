@@ -44,7 +44,7 @@ roda antes de qualquer escrita.
 
 - `fila.entrada`: JSON no formato `{ "pendentes": [{ "ticketId": "...", "candidatePaths": ["..."] }] }`.
 - `fila.resultados`: JSON Lines; itens já registrados não são reprocessados.
-- `repositorio.baseRef`: opcional; o padrão é a branch padrão do repositório.
+- `repositorio.baseRef`: opcional; o padrão é a branch padrão do repositório. Nomes de branch e caminhos de arquivo passam por validação antes de qualquer chamada ao GitHub.
 - `sandbox.testCommand`: lista não vazia; roda dentro do contêiner com a raiz do projeto montada em `/work`.
 - `limite`: inteiro entre 1 e 20.
 
