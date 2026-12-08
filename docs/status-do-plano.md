@@ -35,6 +35,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
   - Modelo de ameaças com controles, estado de cada um e três lacunas declaradas (`docs/modelo-de-ameacas.md`).
   - Container corrigido e validado.
 - **Fase 1 (parcial)**
+  - Rate limit de login e webhook no Worker com contador no D1 e limpeza diária por cron (lacuna L1 resolvida).
   - Classificação determinística com prioridade, tipo e motivos explícitos (`src/core/domain/triageClassification.ts`).
   - Relatório Markdown ordenado por prioridade (`src/core/domain/triageReport.ts`).
   - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
