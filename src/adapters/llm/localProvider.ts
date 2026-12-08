@@ -3,7 +3,7 @@
 
 import type { Ticket } from '../../core/ports/triagePorts';
 import { buildDiagnosisPrompt, ContextFile, Diagnosis, parseDiagnosis, SYSTEM_PROMPT } from './diagnosisProtocol';
-import { FetchLike, ProviderError } from './providers';
+import { FetchLike, CompletionModel, ProviderError } from './providers';
 import type { DiagnosisModel } from './redactingModel';
 
 export interface LocalModelOptions {
@@ -35,7 +35,7 @@ export function normalizeLocalBaseUrl(raw: string): string {
   return url.href.replace(/\/+$/, '');
 }
 
-export class LocalDiagnosisModel implements DiagnosisModel {
+export class LocalDiagnosisModel implements DiagnosisModel, CompletionModel {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
@@ -50,6 +50,14 @@ export class LocalDiagnosisModel implements DiagnosisModel {
   }
 
   async diagnose(ticket: Ticket, files: ContextFile[]): Promise<Diagnosis> {
+    const text = await this.complete(SYSTEM_PROMPT, buildDiagnosisPrompt(ticket, files));
+    return parseDiagnosis(
+      text,
+      files.map((f) => f.path)
+    );
+  }
+
+  async complete(system: string, user: string): Promise<string> {
     const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -58,8 +66,8 @@ export class LocalDiagnosisModel implements DiagnosisModel {
         stream: false,
         format: 'json',
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildDiagnosisPrompt(ticket, files) },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
         options: { num_predict: this.maxOutputTokens },
       }),
@@ -69,9 +77,6 @@ export class LocalDiagnosisModel implements DiagnosisModel {
     const body = (await response.json()) as { message?: { content?: unknown } };
     const text = body.message?.content;
     if (typeof text !== 'string') throw new Error('Resposta do modelo local sem texto.');
-    return parseDiagnosis(
-      text,
-      files.map((f) => f.path)
-    );
+    return text;
   }
 }

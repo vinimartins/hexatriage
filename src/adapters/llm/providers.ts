@@ -8,6 +8,11 @@ import type { DiagnosisModel } from './redactingModel';
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+/** Contrato mínimo para gerar texto (diagnóstico ou patch) em um provedor. */
+export interface CompletionModel {
+  complete(system: string, user: string): Promise<string>;
+}
+
 export interface ProviderOptions {
   model: string;
   credentials: CredentialSource;
@@ -26,7 +31,7 @@ export class ProviderError extends Error {
   }
 }
 
-abstract class BaseProvider implements DiagnosisModel {
+abstract class BaseProvider implements DiagnosisModel, CompletionModel {
   protected readonly fetchImpl: FetchLike;
   protected readonly timeoutMs: number;
   protected readonly maxOutputTokens: number;
@@ -40,14 +45,18 @@ abstract class BaseProvider implements DiagnosisModel {
 
   async diagnose(ticket: Ticket, files: ContextFile[]): Promise<Diagnosis> {
     const prompt = buildDiagnosisPrompt(ticket, files);
-    const text = await this.complete(prompt);
+    const text = await this.completeWithSystem(SYSTEM_PROMPT, prompt);
     return parseDiagnosis(
       text,
       files.map((f) => f.path)
     );
   }
 
-  protected abstract complete(userPrompt: string): Promise<string>;
+  async complete(system: string, user: string): Promise<string> {
+    return this.completeWithSystem(system, user);
+  }
+
+  protected abstract completeWithSystem(system: string, user: string): Promise<string>;
 
   protected signal(): AbortSignal {
     return AbortSignal.timeout(this.timeoutMs);
@@ -59,7 +68,7 @@ export class AnthropicDiagnosisModel extends BaseProvider {
     super(options, 'anthropic');
   }
 
-  protected async complete(userPrompt: string): Promise<string> {
+  protected async completeWithSystem(system: string, user: string): Promise<string> {
     const response = await this.fetchImpl('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -70,8 +79,8 @@ export class AnthropicDiagnosisModel extends BaseProvider {
       body: JSON.stringify({
         model: this.options.model,
         max_tokens: this.maxOutputTokens,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: userPrompt }],
+        system,
+        messages: [{ role: 'user', content: user }],
       }),
       signal: this.signal(),
     });
@@ -88,7 +97,7 @@ export class OpenAiDiagnosisModel extends BaseProvider {
     super(options, 'openai');
   }
 
-  protected async complete(userPrompt: string): Promise<string> {
+  protected async completeWithSystem(system: string, user: string): Promise<string> {
     const response = await this.fetchImpl('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -101,8 +110,8 @@ export class OpenAiDiagnosisModel extends BaseProvider {
         store: false,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPrompt },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
       }),
       signal: this.signal(),

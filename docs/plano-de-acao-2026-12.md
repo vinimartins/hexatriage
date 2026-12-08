@@ -240,7 +240,11 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Fase 1.6 — observabilidade | Logs JSON sem conteúdo e `/api/metrics` autenticado com recebidos, aceitos, duplicados, rejeitados, rate limit, erros e latência |
 | 2026-12-07 | Fase 4.1 — sandbox | Imagem fixada por digest, `--read-only`, `--cpus 1`; demais limites já existentes |
 | 2026-12-07 | Fase 3.5 — prompt injection | Testes garantem que chamado e arquivo não fecham os blocos de dado |
+| 2026-12-07 | Deploy de proxy/observabilidade | Worker `9c809cb3-956a-4f1b-81f6-21dc0e07aa47`; `/api/metrics` 401 sem auth; log JSON `webhook_rejected` confirmado no `wrangler tail`; bucket de teste limpo |
+| 2026-12-07 | Dependabot | `actions/checkout` v7 e `framer-motion` 15 integrados; `@types/node` 26 e `lucide-react` 1.x recusados com justificativa; `actions/setup-node` v7 bloqueado por falta do escopo `workflow` no token do `gh` |
+| 2026-12-07 | Fase 2.2/3.1 — fila real | `cli/processar-fila.ts` + `npm run processar-fila`; provedores expõem `complete()` para o patch; padrão `planejar`, `executar` exige `--confirmar`; config validada antes de qualquer conexão |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
+| — | `actions/setup-node` v7 | Bloqueado: o token do `gh` não tem escopo `workflow` para mesclar mudanças em `.github/workflows` |
 | 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |
 | — | Rotação de segredos | Bloqueada: exige acesso do titular aos segredos de produção |
 | — | Piloto real (G1–G4) | Bloqueado: faltam 30 chamados anonimizados, tech lead e GitHub App |

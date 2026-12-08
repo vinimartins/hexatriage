@@ -53,7 +53,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 ## O que não foi feito e por quê
 
 - **Fase 2 (diagnóstico com modelo de linguagem):** parcial. O Ollama local e o conjunto sintético permitiram medir 7/10 (70%) no Gate 2. Falta o conjunto de 30 chamados reais anonimizados com causa confirmada pelo time; sem isso o gate não vale para uso real.
-- **Fase 3 (patch em sandbox):** depende de um diagnóstico confiável; sem G2, a geração de patch seria apenas texto plausível.
+- **Fase 3 (patch em sandbox):** implementada na CLI, mas ainda não validada com caso real. Depende de um diagnóstico confiável; sem G2 fechado, o patch é apenas uma hipótese revisável.
 - **Fase 4 (PR):** exige uma GitHub App ou token com escopo mínimo, criado pelo titular da conta. Não crio credenciais em nome de ninguém.
 - **Gate 1 e piloto:** exigem dados reais anonimizados e a avaliação de um tech lead.
 
@@ -72,7 +72,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
-- 205 testes na linha canônica (204 passando, 1 skip), com checagem de tipos.
+- 215 testes na linha canônica (214 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 
@@ -81,14 +81,16 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Não feito: a migração foi aplicada no D1 remoto em 2026-12-07 (`0001`–`0004`), com backup prévio dos 4 incidentes.
 - Higiene: identificadores de Access e o ID do D1 foram substituídos por placeholders no `wrangler.toml`. Pendente: limpar o histórico do git, porque os valores antigos continuam nos commits do `main` e da tag `legacy/landing-2026` (ver decisão do titular).
 
-## Fluxo de triagem com mocks (pronto, sem uso real)
+## Fluxo de triagem ponta a ponta (CLI, sem uso real ainda)
 
 - `src/core/usecases/runTriage.ts`: chamado → diagnóstico → patch → sandbox → rascunho de PR. Depende só de portas.
 - Limite de tentativas contado no caso de uso (a transição zera o contador a cada etapa bem-sucedida, então não serve sozinha para contar).
 - PR sempre com `draft: true` no tipo; política de evidência antes de qualquer escrita; redação no título, corpo e commit.
+- `cli/processar-fila.ts` liga conector MCP, modelo real, GitHub e sandbox Docker ao caso de uso. Padrão `planejar`; `executar` exige `--confirmar` e só abre rascunho.
+- Diagnóstico e patch usam o mesmo provedor selecionado por `HEXATRIAGE_PROVIDER`/`HEXATRIAGE_MODEL`; todo texto enviado passa pelo redator.
 - Adapters falsos em `src/testing/fakesTriagem.ts`; demonstração com `npm run simular`.
 
-Ainda falta, com adapters reais: GitHub App (criada pelo titular), sandbox isolada, modelo com chave ou saldo e avaliação com casos reais (Gates 1 a 4).
+Ainda falta, com credenciais reais: GitHub App (criada pelo titular), execução da sandbox em um chamado real e avaliação com casos reais (Gates 1 a 4).
 
 ## Peças resolvidas com mocks (sem execução real)
 

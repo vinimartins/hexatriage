@@ -75,3 +75,17 @@ test('erro HTTP do DeepSeek não ecoa corpo nem chave', async () => {
     return true;
   });
 });
+
+test('DeepSeek também completa texto com o system recebido', async () => {
+  const captured: Captured = [];
+  const model = new DeepSeekDiagnosisModel({
+    model: 'deepseek-v4-flash',
+    credentials: envCredentialSource('deepseek', 'DEEPSEEK_API_KEY', { DEEPSEEK_API_KEY: KEY }),
+    fetch: fakeFetch(reply('texto do patch'), captured),
+  });
+
+  assert.equal(await model.complete('SISTEMA', 'USUARIO'), 'texto do patch');
+  const body = JSON.parse(String(captured[0].init.body));
+  assert.equal(body.messages[0].content, 'SISTEMA');
+  assert.equal(body.messages[1].content, 'USUARIO');
+});

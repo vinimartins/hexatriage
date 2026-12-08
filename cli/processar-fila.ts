@@ -1,0 +1,271 @@
+// Runtime da fila: liga o conector MCP, o modelo, o GitHub e a sandbox ao caso de uso `processarFila`.
+// O padrão é `planejar` (não escreve no repositório). `executar` exige `--confirmar` e abre apenas rascunho.
+//
+// Uso:
+//   GITHUB_TOKEN=... HEXATRIAGE_PROVIDER=ollama HEXATRIAGE_MODEL=qwen2.5-coder \
+//     npm run processar-fila -- connectors/exemplo-json/fila.config.json
+//
+// Nenhuma chave é lida do arquivo de configuração nem impressa em log.
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { connectStdioToolCaller } from '../src/adapters/mcp/stdioToolCaller';
+import { McpTicketSource } from '../src/adapters/mcp/mcpTicketSource';
+import {
+  ConnectorCheckConfig,
+  validateConnectorConfig,
+} from '../src/adapters/mcp/connectorCheck';
+import { FilaArquivoJson } from '../src/adapters/fila/filaArquivoJson';
+import { GitHubAdapter } from '../src/adapters/github/githubAdapter';
+import { DockerSandboxOps } from '../src/adapters/sandbox/dockerSandbox';
+import { SandboxRunner } from '../src/adapters/sandbox/sandboxRunner';
+import {
+  createDiagnosisModel,
+  createPatchCompleter,
+  ModelSelection,
+  selectionFromEnv,
+} from '../src/adapters/llm/modelFactory';
+import { createLanguageModelPort } from '../src/adapters/llm/patchPort';
+import { redactSensitiveData } from '../src/oss/piiRedactor';
+import { processarFila, ModoDaCelula } from '../src/core/usecases/processarFila';
+
+export interface FilaConfig extends ConnectorCheckConfig {
+  fila: {
+    entrada: string;
+    resultados: string;
+  };
+  repositorio: {
+    owner: string;
+    repo: string;
+    baseRef?: string;
+  };
+  sandbox: {
+    projectDir?: string;
+    testCommand: string[];
+    timeoutMs?: number;
+  };
+  modo: ModoDaCelula;
+  limite: number;
+}
+
+export interface FilaConfigParseResult {
+  config?: FilaConfig;
+  problems: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function textoObrigatorio(value: unknown, nome: string, problems: string[]): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') {
+    problems.push(`${nome} é obrigatório.`);
+    return undefined;
+  }
+  return value.trim();
+}
+
+/** Valida a configuração antes de qualquer conexão, leitura de fila ou chamada de modelo. */
+export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
+  const problems = validateConnectorConfig(raw);
+  if (!isRecord(raw)) return { problems };
+
+  const fila = raw.fila;
+  if (!isRecord(fila)) {
+    problems.push('fila é obrigatório.');
+  } else {
+    textoObrigatorio(fila.entrada, 'fila.entrada', problems);
+    textoObrigatorio(fila.resultados, 'fila.resultados', problems);
+  }
+
+  const repositorio = raw.repositorio;
+  if (!isRecord(repositorio)) {
+    problems.push('repositorio é obrigatório.');
+  } else {
+    textoObrigatorio(repositorio.owner, 'repositorio.owner', problems);
+    textoObrigatorio(repositorio.repo, 'repositorio.repo', problems);
+    if (repositorio.baseRef !== undefined && typeof repositorio.baseRef !== 'string') {
+      problems.push('repositorio.baseRef precisa ser texto.');
+    }
+  }
+
+  const sandbox = raw.sandbox;
+  if (!isRecord(sandbox)) {
+    problems.push('sandbox é obrigatório.');
+  } else {
+    if (
+      !Array.isArray(sandbox.testCommand) ||
+      sandbox.testCommand.length === 0 ||
+      !sandbox.testCommand.every((item) => typeof item === 'string' && item.trim() !== '')
+    ) {
+      problems.push('sandbox.testCommand precisa ser uma lista não vazia de textos.');
+    }
+    if (sandbox.projectDir !== undefined && typeof sandbox.projectDir !== 'string') {
+      problems.push('sandbox.projectDir precisa ser texto.');
+    }
+    if (
+      sandbox.timeoutMs !== undefined &&
+      (!Number.isInteger(sandbox.timeoutMs) || (sandbox.timeoutMs as number) < 1)
+    ) {
+      problems.push('sandbox.timeoutMs precisa ser um inteiro positivo.');
+    }
+  }
+
+  const modo = raw.modo ?? 'planejar';
+  if (modo !== 'planejar' && modo !== 'executar') {
+    problems.push('modo precisa ser "planejar" ou "executar".');
+  }
+
+  const limite = raw.limite ?? 1;
+  if (!Number.isInteger(limite) || (limite as number) < 1 || (limite as number) > 20) {
+    problems.push('limite precisa ser um inteiro entre 1 e 20.');
+  }
+
+  if (problems.length > 0) return { problems };
+
+  return {
+    problems: [],
+    config: {
+      connector: (raw as unknown as ConnectorCheckConfig).connector,
+      mcp: (raw as unknown as ConnectorCheckConfig).mcp,
+      fila: {
+        entrada: String((fila as Record<string, unknown>).entrada),
+        resultados: String((fila as Record<string, unknown>).resultados),
+      },
+      repositorio: {
+        owner: String((repositorio as Record<string, unknown>).owner),
+        repo: String((repositorio as Record<string, unknown>).repo),
+        ...(typeof (repositorio as Record<string, unknown>).baseRef === 'string'
+          ? { baseRef: String((repositorio as Record<string, unknown>).baseRef) }
+          : {}),
+      },
+      sandbox: {
+        ...(typeof (sandbox as Record<string, unknown>).projectDir === 'string'
+          ? { projectDir: String((sandbox as Record<string, unknown>).projectDir) }
+          : {}),
+        testCommand: (sandbox as { testCommand: string[] }).testCommand,
+        ...(typeof (sandbox as Record<string, unknown>).timeoutMs === 'number'
+          ? { timeoutMs: (sandbox as { timeoutMs: number }).timeoutMs }
+          : {}),
+      },
+      modo: modo as ModoDaCelula,
+      limite: limite as number,
+    },
+  };
+}
+
+function redator(): (texto: string) => string {
+  return (texto: string) => redactSensitiveData(texto).redactedText;
+}
+
+async function main(): Promise<number> {
+  const configPath = process.argv[2];
+  if (!configPath || configPath.startsWith('--')) {
+    console.error(
+      'Uso: processar-fila <config.json> [--confirmar]\n' +
+        'O modo padrão é "planejar"; "executar" exige --confirmar.'
+    );
+    return 2;
+  }
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(configPath, 'utf8'));
+  } catch {
+    console.error(`Não foi possível ler o JSON em ${configPath}.`);
+    return 2;
+  }
+
+  const { config, problems } = parseFilaConfig(raw);
+  if (!config) {
+    for (const problem of problems) console.error(`configuração: ${problem}`);
+    return 2;
+  }
+
+  if (config.modo === 'executar' && !process.argv.includes('--confirmar')) {
+    console.error('Modo "executar" escreve no GitHub. Repita com --confirmar para prosseguir.');
+    return 2;
+  }
+
+  const token = process.env.GITHUB_TOKEN?.trim();
+  if (!token) {
+    console.error('Defina GITHUB_TOKEN com permissão de leitura (e escrita, no modo executar).');
+    return 2;
+  }
+
+  let selection: ModelSelection;
+  try {
+    selection = selectionFromEnv(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Seleção de modelo inválida.');
+    return 2;
+  }
+
+  const connection = await connectStdioToolCaller({
+    command: config.connector.command,
+    args: config.connector.args,
+    env: config.connector.env,
+  });
+
+  try {
+    const github = new GitHubAdapter({
+      owner: config.repositorio.owner,
+      repo: config.repositorio.repo,
+      token,
+      defaultRef: config.repositorio.baseRef,
+    });
+    const redact = redator();
+    const model = createLanguageModelPort({
+      diagnoser: createDiagnosisModel(selection, {
+        onRedaction: (event) => {
+          console.error(
+            JSON.stringify({
+              event: 'pii_redacted',
+              scope: event.scope,
+              path: event.path,
+              totalMatches: event.totalMatches,
+              categories: event.categories,
+            })
+          );
+        },
+      }),
+      complete: createPatchCompleter(selection),
+      redact,
+    });
+    const sandbox = new SandboxRunner(
+      new DockerSandboxOps({ projectDir: resolve(config.sandbox.projectDir ?? '.') }),
+      {
+        testCommand: config.sandbox.testCommand,
+        timeoutMs: config.sandbox.timeoutMs,
+      }
+    );
+
+    const resultados = await processarFila({
+      fila: new FilaArquivoJson(resolve(config.fila.entrada), resolve(config.fila.resultados)),
+      limite: config.limite,
+      modo: config.modo,
+      deps: {
+        tickets: new McpTicketSource(connection, config.mcp),
+        repository: github,
+        model,
+        sandbox,
+        pullRequests: github,
+        redact,
+      },
+    });
+
+    for (const resultado of resultados) {
+      console.log(`${resultado.ticketId}\t${resultado.status}\t${resultado.detalhe}`);
+    }
+    return resultados.some((resultado) => resultado.status === 'erro') ? 1 : 0;
+  } finally {
+    await connection.close();
+  }
+}
+
+const isDirectExecution =
+  process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename);
+
+if (isDirectExecution) {
+  main().then((code) => process.exit(code));
+}
