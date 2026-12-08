@@ -237,5 +237,6 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Limpeza validada em produção | Bucket antigo removido no healthcheck; bucket recente preservado; teste limpo |
 | 2026-12-07 | Gate 2 sintético na linha canônica | 7/10 (70%) com `ollama/qwen2.5-coder`; resultado em `evals/resultados/` (fora do git) |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
+| 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |
 | — | Rotação de segredos | Bloqueada: exige acesso do titular aos segredos de produção |
 | — | Piloto real (G1–G4) | Bloqueado: faltam 30 chamados anonimizados, tech lead e GitHub App |
