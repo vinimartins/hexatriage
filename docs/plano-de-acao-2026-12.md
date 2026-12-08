@@ -236,6 +236,10 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Deploy final da Fase 1 | Worker `fe298d72-425f-4217-9bdc-89699bdb57be`; cron recusado pelo limite da conta e substituído pelo healthcheck |
 | 2026-12-07 | Limpeza validada em produção | Bucket antigo removido no healthcheck; bucket recente preservado; teste limpo |
 | 2026-12-07 | Gate 2 sintético na linha canônica | 7/10 (70%) com `ollama/qwen2.5-coder`; resultado em `evals/resultados/` (fora do git) |
+| 2026-12-07 | Fase 1.2 — IP atrás de proxy | `TRUSTED_PROXIES` no servidor Node; `X-Forwarded-For` só de socket confiável; cabeçalho inválido volta ao socket; Worker usa `CF-Connecting-IP` |
+| 2026-12-07 | Fase 1.6 — observabilidade | Logs JSON sem conteúdo e `/api/metrics` autenticado com recebidos, aceitos, duplicados, rejeitados, rate limit, erros e latência |
+| 2026-12-07 | Fase 4.1 — sandbox | Imagem fixada por digest, `--read-only`, `--cpus 1`; demais limites já existentes |
+| 2026-12-07 | Fase 3.5 — prompt injection | Testes garantem que chamado e arquivo não fecham os blocos de dado |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
 | 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |
 | — | Rotação de segredos | Bloqueada: exige acesso do titular aos segredos de produção |

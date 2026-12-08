@@ -26,10 +26,10 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 | :--- | :--- | :--- | :--- |
 | T1 | Força bruta no token administrativo | Limite de 10 falhas por rota+IP em 15 minutos, resposta 429 com `Retry-After` (`src/engine/rateLimiter.ts` e `src/engine/workerRateLimiter.ts` + D1) | Implementado no servidor Node e no Worker |
 | T2 | Webhook forjado | Verificação HMAC sobre os bytes exatos do corpo, comparação em tempo constante | Implementado |
-| T3 | Abuso de webhook com assinatura inválida | Mesmo limite de T1, aplicado a falhas de assinatura | Implementado no servidor Node |
+| T3 | Abuso de webhook com assinatura inválida | Mesmo limite de T1, aplicado a falhas de assinatura | Implementado no servidor Node e no Worker |
 | T4 | Token em texto claro no navegador | Cookie `HttpOnly` assinado com expiração de 30 dias | Implementado |
 | T5 | Token de admin fraco | Recusa de token com menos de 32 caracteres | Implementado |
-| T6 | Vazamento de dados pessoais em log | Log sem conteúdo de chamado; redação heurística de CPF, CNPJ, e-mail, JWT e chaves | Parcial: a redação é heurística (`src/oss/piiRedactor.ts`) |
+| T6 | Vazamento de dados pessoais em log | Logs estruturados apenas com metadados (rota, desfecho, status e latência); nenhum payload, token, IP ou texto de chamado; redação heurística de CPF, CNPJ, e-mail, JWT e chaves | Parcial: a redação é heurística (`src/oss/piiRedactor.ts`); os logs não carregam conteúdo |
 | T7 | Vazamento de dados ao provedor de modelo | Redação antes do envio (fase 2) | **Pendente** |
 | T8 | Prompt injection no conteúdo do chamado | Conteúdo tratado como dado; saída do modelo validada por esquema; nenhuma ação a partir do texto | **Pendente** (fases 2 e 3) |
 | T9 | Patch malicioso ou que remove testes | Verificação de escopo (Blast Radius), revisão humana obrigatória, política de PR | Política implementada; verificação de escopo **pendente** (fase 3) |
@@ -41,7 +41,7 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 ## Lacunas conhecidas
 
 - **L1 — Limite de falhas no Worker (resolvido em 2026-12-07).** O contador agora vive no D1 (`rate_limit_failures`), compartilhado entre isolates. A chave é o hash de rota+IP, sem guardar o IP em claro; falhas de login e de assinatura contam, sucessos limpam o contador. Se o D1 estiver indisponível, o limitador falha aberto para não bloquear tráfego legítimo; HMAC e token continuam sendo os controles primários. A limpeza de contadores com mais de 24 h roda junto do healthcheck, porque a conta já usa os 5 cron triggers do plano gratuito.
-- **L2 — IP atrás de proxy.** O limitador usa o endereço de socket. Atrás de um proxy reverso, todos os clientes aparecem com o IP do proxy, o que bloqueia mais do que deveria. **Ação:** o operador deve configurar o proxy para tratar `X-Forwarded-For` apenas do próprio proxy. Ainda não há suporte a essa configuração.
+- **L2 — IP atrás de proxy (resolvido em 2026-12-07).** O servidor Node aceita `TRUSTED_PROXIES` (lista de IPs separada por vírgulas). O `X-Forwarded-For` só é lido quando o socket pertence a um proxy dessa lista; o primeiro IP válido do cabeçalho vira a chave do limitador. Sem proxy confiável, o cabeçalho é ignorado e vale o IP do socket. Cabeçalho inválido também volta para o socket. O proxy deve sobrescrever o cabeçalho, nunca repassar o valor enviado pelo cliente. No Worker, a Cloudflare já fornece `CF-Connecting-IP` e sobrescreve tentativas de spoof.
 - **L3 — Redação de PII é heurística.** Não substitui revisão de dados sensíveis antes de compartilhar qualquer conteúdo.
 
 ## Critério de revisão

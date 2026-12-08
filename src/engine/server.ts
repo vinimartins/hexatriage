@@ -14,6 +14,15 @@ function readPort(value: string | undefined): number {
   return port;
 }
 
+/** Lista separada por vírgulas. A validação de cada IP fica no servidor. */
+function readTrustedProxies(value: string | undefined): string[] {
+  if (!value?.trim()) return [];
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export async function startWebhookServer(): Promise<void> {
   const clientSecret = process.env.SENTRY_CLIENT_SECRET;
   if (!clientSecret?.trim()) {
@@ -33,17 +42,24 @@ export async function startWebhookServer(): Promise<void> {
       '.hexaflow/incidents.jsonl'
   );
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const trustedProxies = readTrustedProxies(process.env.TRUSTED_PROXIES);
   const server = createSentryWebhookServer({
     clientSecret,
     adminToken,
     store: createJsonlIncidentStore(incidentFile),
     webRoot: path.join(appRoot, 'dist'),
+    trustedProxies,
   });
 
   await listen(server, port, host);
   console.info(
     `[hexatriage] Inbox em http://${host}:${port}/app; Sentry em /webhooks/sentry`
   );
+  if (trustedProxies.length > 0) {
+    console.info(
+      `[hexatriage] X-Forwarded-For aceito apenas de ${trustedProxies.length} proxy(ies) configurado(s).`
+    );
+  }
   console.info(`[hexatriage] Incidentes deduplicados serão gravados em ${incidentFile}`);
   console.info('[hexatriage] Exponha o endpoint somente por uma conexão HTTPS autenticada.');
 

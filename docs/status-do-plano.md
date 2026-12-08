@@ -23,7 +23,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 | :--- | :--- | :--- |
 | **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook no servidor Node e no Worker (D1), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento |
 | **G1** Triagem confiável | 80% de concordância com o tech lead em 30 chamados reais | **Não atingido.** Falta: o conjunto de 30 chamados anonimizados e a avaliação do tech lead. A classificação atual é determinística e propositalmente simples: no exemplo, o chamado "totais duplicados" ficou como P3 e tipo indefinido, o que mostra a lacuna que o gate precisa medir |
-| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Não iniciado.** Bloqueado por provedor de modelo e conjunto de avaliação com casos de causa conhecida |
+| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Parcial (sintético).** 7/10 (70%) com `qwen2.5-coder` no conjunto de 10 casos sintéticos. Falta o mesmo teste com casos reais e causa confirmada pelo time |
 | **G3** Patch em sandbox | 50% dos patches passam nos testes do projeto, sem arquivo fora do escopo | **Não iniciado.** Bloqueado por G2 e pela sandbox |
 | **G4** Piloto real | 20 chamados com aceitação de rascunho ≥ 30%, zero merge sem revisão, zero vazamento | **Não iniciado.** Bloqueado por G3 e por GitHub App |
 | **G5** Produto | Três equipes externas por 30 dias | **Não iniciado** |
@@ -39,9 +39,14 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
   - Container corrigido e validado.
 - **Fase 1 (parcial)**
   - Rate limit de login e webhook no Worker com contador no D1 e limpeza no healthcheck (lacuna L1 resolvida; a conta já usa os 5 cron triggers do plano gratuito).
+  - `X-Forwarded-For` aceito apenas de proxies listados em `TRUSTED_PROXIES`; cabeçalho de origem não confiável é ignorado (lacuna L2 resolvida).
+  - Logs estruturados sem conteúdo e endpoint `/api/metrics` protegido por autenticação (recebidos, aceitos, duplicados, rejeitados, rate limit, erros e latência).
   - Classificação determinística com prioridade, tipo e motivos explícitos (`src/core/domain/triageClassification.ts`).
   - Relatório Markdown ordenado por prioridade (`src/core/domain/triageReport.ts`).
   - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
+- **Fase 4 (parcial, só o que não depende de dados reais)**
+  - Sandbox com imagem fixada por digest, `--read-only`, `--cpus 1`, sem rede, sem capacidades, `no-new-privileges`, limites de memória/processos e `/tmp` em tmpfs.
+  - Testes de prompt injection para chamado e conteúdo de arquivo (delimitadores não podem ser fechados pelo dado).
 - **Premissa de segurança**
   - Auto-merge registrado como decisão na seção 7 do plano.
 
@@ -57,7 +62,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 1. Definir o piloto: time, quantidade de chamados e regra de anonimização. Destrava G1.
 2. Escolher o provedor de modelo com chave configurada e rodar `npm run avaliar`. O conjunto de 10 casos sintéticos já existe (`evals/casos-sinteticos.json`) e o comando já foi testado com modelo indisponível. Falta só a execução com um modelo real, que destrava G2.
 3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
-4. Operador configura o limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry` (lacuna L1).
+4. Configurar `TRUSTED_PROXIES` apenas se o servidor Node rodar atrás de um proxy reverso; o Worker já usa `CF-Connecting-IP`.
 
 ## Atualização: Fase 2 parcial (provedor)
 
@@ -67,13 +72,13 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Adaptador Ollama (sem chave) e seleção de provedor por ambiente, com redação em todos os caminhos.
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
-- 195 testes na linha canônica (194 passando, 1 skip), com checagem de tipos.
+- 205 testes na linha canônica (204 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 
 - Decisão: D1, por já estar no projeto e ser gratuito no volume previsto. Supabase fica bloqueado pelo limite de dois projetos gratuitos da conta.
 - Feito: migração `migrations/0002_chaves_api.sql` (somente texto cifrado, provedores `anthropic` e `openai`) e adaptador `D1KeyRecordStore`, testado contra SQLite local com a mesma interface do D1.
-- Não feito: a migração não foi aplicada no D1 remoto. Isso exige decisão do operador, porque o banco `hexatriage` do `wrangler.toml` pode já conter dados.
+- Não feito: a migração foi aplicada no D1 remoto em 2026-12-07 (`0001`–`0004`), com backup prévio dos 4 incidentes.
 - Higiene: identificadores de Access e o ID do D1 foram substituídos por placeholders no `wrangler.toml`. Pendente: limpar o histórico do git, porque os valores antigos continuam nos commits do `main` e da tag `legacy/landing-2026` (ver decisão do titular).
 
 ## Fluxo de triagem com mocks (pronto, sem uso real)
@@ -99,5 +104,5 @@ Continua dependendo de algo real: a execução da sandbox com isolamento de verd
 
 - Modelo local: `qwen2.5-coder` via Ollama, sem envio de dados a terceiros.
 - Medição anterior: 8/10 (80%). Reexecução em 2026-12-07 na linha canônica: **7/10 (70%)**. Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.** O resultado fica em `evals/resultados/` (fora do git).
-- Falhas: `paginacao-ultima-pagina` e `promise-sem-await`.
+- Falhas: `promise-sem-await`, `cache-sem-invalidacao` e `mutacao-do-original`.
 - Ainda falta: o mesmo teste com chamados reais anonimizados e causas confirmadas pelo time. Sem isso, o G2 não está validado para uso real.

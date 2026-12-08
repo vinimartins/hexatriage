@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DockerRunner, DockerSandboxOps, ehSegredo } from './dockerSandbox';
+import { DockerRunner, DockerSandboxOps, ehSegredo, IMAGEM_PADRAO } from './dockerSandbox';
 import { SandboxRunner } from './sandboxRunner';
 
 async function projetoDeExemplo(): Promise<string> {
@@ -42,10 +42,16 @@ test('argumentos do docker: sem rede, sem capacidades, limites e só o workspace
     const args = chamadas[0];
     const par = (flag: string, valor: string) => args[args.indexOf(flag) + 1] === valor;
     assert.equal(par('--network', 'none'), true);
+    assert.ok(args.includes('--read-only'));
     assert.equal(par('--cap-drop', 'ALL'), true);
     assert.equal(par('--security-opt', 'no-new-privileges'), true);
     assert.equal(par('--memory', '1g'), true);
+    assert.equal(par('--cpus', '1'), true);
+    assert.equal(par('--pids-limit', '256'), true);
     assert.equal(par('--user', '1000:1000'), true);
+    assert.ok(args.some((a) => a.startsWith('/tmp:rw')));
+    assert.equal(par('--tmpfs', '/tmp:rw,size=256m'), true);
+    assert.ok(args.includes(IMAGEM_PADRAO));
     assert.ok(args.includes(`${dir}:/work`));
     assert.ok(!args.some((a) => a.includes(projeto)), 'projeto original não é montado');
     assert.deepEqual(args.slice(-2), ['npm', 'test']);
@@ -102,7 +108,7 @@ test('timeout é repassado como falha ao SandboxRunner', async () => {
 
 function dockerDisponivel(): boolean {
   try {
-    execFileSync('docker', ['image', 'inspect', 'node:22-bookworm-slim'], { stdio: 'ignore', timeout: 15_000 });
+    execFileSync('docker', ['image', 'inspect', IMAGEM_PADRAO], { stdio: 'ignore', timeout: 15_000 });
     return true;
   } catch {
     return false;

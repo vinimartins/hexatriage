@@ -16,6 +16,7 @@ import {
 } from './engine/sentryWebhook';
 import { bucketKey, D1FailureStore, WorkerFailureLimiter } from './engine/workerRateLimiter';
 import { pruneRateLimitBuckets } from './engine/workerMaintenance';
+import { logEvent, WebhookMetrics } from './engine/observability';
 
 interface Env {
   DB: D1Database;
@@ -27,6 +28,9 @@ interface Env {
 }
 
 const MAX_BODY_BYTES = 1_048_576;
+
+// Contadores por isolate. Servem para diagnóstico imediato; a série histórica fica nos logs.
+const metrics = new WebhookMetrics();
 
 function respond(
   statusCode: number,
@@ -142,9 +146,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     const token = isRecord(body) && typeof body.token === 'string' ? body.token : '';
     if (!env.HEXATRIAGE_ADMIN_TOKEN || !constantTimeEqual(token, env.HEXATRIAGE_ADMIN_TOKEN)) {
       await limiter.recordFailure(loginBucket);
+      logEvent('warn', 'login_denied', { route: 'login' });
       return respond(401, { error: 'Token de acesso inválido.' });
     }
     await limiter.clear(loginBucket);
+    logEvent('info', 'login_succeeded', { route: 'login' });
     const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
     const value = await signSession(env.HEXATRIAGE_ADMIN_TOKEN, expiresAt);
     return respond(
@@ -177,7 +183,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     return respond(401, { authenticated: false });
   }
 
-  if (requestPath.startsWith('/api/incidents')) {
+  if (requestPath.startsWith('/api/incidents') || requestPath === '/api/metrics') {
     if (!(await authenticate(request, env)).ok) {
       return respond(
         401,
@@ -216,6 +222,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
   }
 
+  if (requestPath === '/api/metrics' && request.method === 'GET') {
+    return respond(200, { metrics: metrics.snapshot() });
+  }
+
   if (requestPath.startsWith('/api/')) {
     return respond(404, { error: 'Rota de API não encontrada.' });
   }
@@ -233,9 +243,16 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return respond(415, { error: 'Content-Type application/json obrigatório.' });
     }
 
+    const startedAt = Date.now();
+    metrics.recordReceived();
+
     const webhookBucket = await bucketKey(request, 'webhook');
     const webhookLimit = await limiter.status(webhookBucket);
-    if (webhookLimit.limited) return rateLimited(webhookLimit);
+    if (webhookLimit.limited) {
+      metrics.recordOutcome('rate_limited', Date.now() - startedAt);
+      logEvent('warn', 'webhook_rate_limited', { route: 'webhook' });
+      return rateLimited(webhookLimit);
+    }
 
     try {
       const rawBody = await readRawBody(request);
@@ -247,6 +264,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       );
       const result = await store.accept(incident);
       await limiter.clear(webhookBucket);
+      const desfecho = result.stored ? 'accepted' : 'duplicate';
+      metrics.recordOutcome(desfecho, Date.now() - startedAt);
+      logEvent('info', 'webhook_processed', { route: 'webhook', outcome: desfecho });
       return respond(result.stored ? 202 : 200, {
         accepted: true,
         duplicate: !result.stored,
@@ -259,8 +279,15 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         if (error.statusCode === 401) {
           await limiter.recordFailure(webhookBucket);
         }
+        metrics.recordOutcome(error.statusCode === 401 ? 'rejected' : 'error', Date.now() - startedAt);
+        logEvent(error.statusCode === 401 ? 'warn' : 'info', 'webhook_rejected', {
+          route: 'webhook',
+          status: error.statusCode,
+        });
         return respond(error.statusCode, { error: error.message });
       }
+      metrics.recordOutcome('error', Date.now() - startedAt);
+      logEvent('error', 'webhook_failed', { route: 'webhook', status: 500 });
       return respond(500, {
         error: 'Incidente verificado, mas não foi possível persistir.',
       });
