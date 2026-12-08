@@ -1,12 +1,12 @@
 # HexaTriage — inbox self-hosted para incidentes Sentry
 
-> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local (JSONL) ou D1 e interface web protegida por token. Diagnóstico de código, integração de modelos, sandbox de correção e Pull Requests ainda não estão implementados. A landing antiga foi removida desta branch (ver tag `legacy/landing-2026`); o domínio de triagem ITIL ainda não está ligado a PRs reais.
+> **Estado da entrega:** HexaTriage oferece uma inbox self-hosted funcional para alertas Sentry `event_alert`, com verificação de assinatura, redação heurística, deduplicação, armazenamento local (JSONL) ou D1 e interface web protegida por token. O pipeline de triagem (chamado → diagnóstico → patch → sandbox → rascunho de PR) roda pela CLI `npm run processar-fila`, com revisão humana obrigatória; ele ainda não está ligado ao Worker. A landing antiga foi removida desta branch (ver tag `legacy/landing-2026`).
 
-O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI continua oferecendo verificações heurísticas locais. O produto ainda não diagnostica a causa raiz, analisa o repositório, gera patches ou abre Pull Requests.
+O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre os bytes exatos do corpo, minimiza os campos armazenados, remove duplicatas pelo event ID e mostra os incidentes em `/app`. A CLI oferece verificações heurísticas locais e o pipeline de triagem que diagnostica a causa raiz, propõe um patch, valida na sandbox e abre um Pull Request em rascunho. O Worker continua sendo só a inbox: não chama modelo nem acessa repositório.
 
 O código está sob Apache-2.0. Nenhum modelo é chamado pelo serviço e nenhum arquivo do repositório é enviado para fora. Sentry `event_alert` é o único conector ligado ao serviço.
 
-Há adaptadores prontos, mas ainda não ligados ao serviço: modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1) e o fluxo de triagem com rascunho de PR (`npm run simular` roda esse fluxo com adapters falsos). Ver `docs/status-do-plano.md` para o que falta antes de uso real.
+Há adaptadores prontos, ligados só pela CLI (não pelo Worker): modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1), sandbox Docker endurecida e o fluxo de triagem com rascunho de PR. `npm run processar-fila -- <config.json>` executa esse fluxo com conector MCP, repositório e modelo reais; `npm run simular` roda o mesmo fluxo com adapters falsos. Ver `docs/status-do-plano.md` para o que falta antes de uso real.
 
 ## Funcionalidades disponíveis
 
@@ -15,7 +15,8 @@ Há adaptadores prontos, mas ainda não ligados ao serviço: modelos (Anthropic,
 - `evidence`: formata um relatório a partir de JSON explícito do usuário; não valida a veracidade das alegações.
 - Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL (Node.js) ou D1 (Cloudflare Workers) e remove duplicatas mesmo após reiniciar.
 - Inbox em `/app`: login com o token administrativo uma única vez, sessão em cookie `HttpOnly` assinado por 30 dias, busca de incidentes e detalhes com stack frames.
-- API: `GET /api/healthz`, `GET /api/incidents` e `GET /api/incidents/:eventId`.
+- API: `GET /api/healthz`, `GET /api/incidents`, `GET /api/incidents/:eventId` e `GET /api/metrics` (autenticado).
+- Pipeline `npm run processar-fila`: lê a fila, busca o chamado no conector MCP, diagnostica com o modelo escolhido, propõe patch, valida na sandbox e abre PR em rascunho. O padrão é `planejar` (não escreve); `executar` exige `--confirmar`.
 
 O receiver aceita somente `event_alert` com `action: triggered`; outros recursos ou ações não são ingeridos.
 
@@ -154,7 +155,7 @@ Os quatro módulos-fonte ficam em `src/oss/` e são acessíveis pela CLI; não s
 - `src/core/examples/`: exemplos antes/depois de DRY e Clean Code e cenários de regras, usados como fixtures.
 - `src/adapters/mcp/`: cliente MCP genérico que lê chamados de qualquer conector (stdio) e a verificação de conector (`npm run conector:check`).
 - `connectors/`: conectores de referência. Guia para conectar um sistema: `docs/conectores.md`.
-- `src/engine/`, `src/oss/` e `cli/`: receiver Sentry, inbox e CLI de verificações heurísticas.
+- `cli/`: verificações heurísticas e o pipeline de triagem. Configuração e modos: `docs/processar-fila.md`.
 
 A landing page antiga foi removida da branch principal. O código está preservado na tag `legacy/landing-2026`, e o histórico de reaproveitamento está em `docs/legado-reaproveitamento.md`.
 

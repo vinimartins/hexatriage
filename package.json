@@ -17,6 +17,7 @@
     "start": "tsx src/engine/server.ts",
     "conector:check": "tsx cli/conector-check.ts",
     "triagem": "tsx cli/triagem.ts",
+    "processar-fila": "tsx cli/processar-fila.ts",
     "avaliar": "tsx cli/avaliar-diagnostico.ts",
     "simular": "tsx cli/simular-triagem.ts",
     "dev:worker": "npx wrangler dev",

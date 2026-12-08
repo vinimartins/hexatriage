@@ -4,7 +4,13 @@
 import { envCredentialSource } from './credentials';
 import { DeepSeekDiagnosisModel } from './deepseekProvider';
 import { LocalDiagnosisModel } from './localProvider';
-import { AnthropicDiagnosisModel, FetchLike, OpenAiDiagnosisModel } from './providers';
+import {
+  AnthropicDiagnosisModel,
+  CompletionModel,
+  FetchLike,
+  OpenAiDiagnosisModel,
+} from './providers';
+import type { CompleteText } from './patchPort';
 import { DiagnosisModel, RedactingDiagnosisModel, RedactionEvent } from './redactingModel';
 
 export const PROVIDER_NAMES = ['anthropic', 'openai', 'deepseek', 'ollama'] as const;
@@ -41,40 +47,63 @@ export function selectionFromEnv(env: NodeJS.ProcessEnv): ModelSelection {
   return { provider, model, baseUrl };
 }
 
-/** Cria o modelo escolhido já envolvido pelo redator. Não há caminho que pule a redação. */
-export function createDiagnosisModel(selection: ModelSelection, options: FactoryOptions = {}): DiagnosisModel {
+type ProviderModel = DiagnosisModel & CompletionModel;
+
+/** Instancia o provedor escolhido, sem nenhum wrapper de redação. */
+function createProvider(selection: ModelSelection, options: FactoryOptions = {}): ProviderModel {
   const env = options.env ?? process.env;
-  const onRedaction = options.onRedaction ?? (() => {});
-  let inner: DiagnosisModel;
   switch (selection.provider) {
     case 'anthropic':
-      inner = new AnthropicDiagnosisModel({
+      return new AnthropicDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('anthropic', 'ANTHROPIC_API_KEY', env),
         fetch: options.fetch,
       });
-      break;
     case 'openai':
-      inner = new OpenAiDiagnosisModel({
+      return new OpenAiDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('openai', 'OPENAI_API_KEY', env),
         fetch: options.fetch,
       });
-      break;
     case 'deepseek':
-      inner = new DeepSeekDiagnosisModel({
+      return new DeepSeekDiagnosisModel({
         model: selection.model,
         credentials: envCredentialSource('deepseek', 'DEEPSEEK_API_KEY', env),
         fetch: options.fetch,
       });
-      break;
     case 'ollama':
-      inner = new LocalDiagnosisModel({
+      return new LocalDiagnosisModel({
         model: selection.model,
         baseUrl: selection.baseUrl,
         fetch: options.fetch,
       });
-      break;
   }
-  return new RedactingDiagnosisModel(inner, onRedaction);
+}
+
+/** Cria o modelo escolhido já envolvido pelo redator. Não há caminho que pule a redação. */
+export function createDiagnosisModel(
+  selection: ModelSelection,
+  options: FactoryOptions = {}
+): DiagnosisModel {
+  return new RedactingDiagnosisModel(createProvider(selection, options), options.onRedaction ?? (() => {}));
+}
+
+/**
+ * Cria o gerador de texto usado pelo patch. O prompt do patch é redigido em
+ * `createLanguageModelPort` antes de chegar aqui; o system prompt é fixo e não
+ * carrega dados do cliente.
+ */
+export function createCompletionModel(
+  selection: ModelSelection,
+  options: FactoryOptions = {}
+): CompletionModel {
+  return createProvider(selection, options);
+}
+
+export function createPatchCompleter(
+  selection: ModelSelection,
+  options: FactoryOptions = {}
+): CompleteText {
+  const model = createCompletionModel(selection, options);
+  return (system, user) => model.complete(system, user);
 }

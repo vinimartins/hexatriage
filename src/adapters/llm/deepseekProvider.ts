@@ -4,7 +4,7 @@
 import type { Ticket } from '../../core/ports/triagePorts';
 import type { CredentialSource } from './credentials';
 import { buildDiagnosisPrompt, ContextFile, Diagnosis, parseDiagnosis, SYSTEM_PROMPT } from './diagnosisProtocol';
-import { FetchLike, ProviderError } from './providers';
+import { FetchLike, CompletionModel, ProviderError } from './providers';
 import type { DiagnosisModel } from './redactingModel';
 
 export interface DeepSeekOptions {
@@ -20,7 +20,7 @@ const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
 
-export class DeepSeekDiagnosisModel implements DiagnosisModel {
+export class DeepSeekDiagnosisModel implements DiagnosisModel, CompletionModel {
   private readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
@@ -35,6 +35,14 @@ export class DeepSeekDiagnosisModel implements DiagnosisModel {
   }
 
   async diagnose(ticket: Ticket, files: ContextFile[]): Promise<Diagnosis> {
+    const text = await this.complete(SYSTEM_PROMPT, buildDiagnosisPrompt(ticket, files));
+    return parseDiagnosis(
+      text,
+      files.map((f) => f.path)
+    );
+  }
+
+  async complete(system: string, user: string): Promise<string> {
     const response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -47,8 +55,8 @@ export class DeepSeekDiagnosisModel implements DiagnosisModel {
         stream: false,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildDiagnosisPrompt(ticket, files) },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
       }),
       signal: AbortSignal.timeout(this.timeoutMs),
@@ -57,9 +65,6 @@ export class DeepSeekDiagnosisModel implements DiagnosisModel {
     const body = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
     const text = body.choices?.[0]?.message?.content;
     if (typeof text !== 'string') throw new Error('Resposta do DeepSeek sem texto.');
-    return parseDiagnosis(
-      text,
-      files.map((f) => f.path)
-    );
+    return text;
   }
 }
