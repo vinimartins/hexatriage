@@ -42,18 +42,26 @@ Abra `http://127.0.0.1:8787/app`, entre com o token administrativo (a sessão fi
 
 O adapter `src/worker.ts` executa a mesma validação HMAC e a mesma inbox em Cloudflare Workers, usando D1 no lugar do JSONL. Para este volume, o plano gratuito da Cloudflare é suficiente e não exige cartão.
 
+O `wrangler.toml` versionado usa placeholders. O deploy lê `D1_DATABASE_ID`, `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD` do ambiente, gera um `wrangler.generated.toml` efêmero (fora do git) e publica com ele. Para o Cloudflare Access, defina os dois apps `SEU_HOST/app*` e `SEU_HOST/api*` e use o AUD de cada um, separados por vírgula.
+
 ```bash
 npx wrangler login
 npx wrangler d1 create hexatriage
-# copie o database_id retornado para wrangler.toml
-npx wrangler d1 execute hexatriage --remote --file=./migrations/0001_init.sql
-# Só quando o cofre de chaves estiver ligado ao serviço (ainda não está):
-# npx wrangler d1 execute hexatriage --remote --file=./migrations/0002_chaves_api.sql
-npm run build
-npx wrangler deploy
+# Guarde o database_id retornado e exporte junto com os dados do Access:
+export D1_DATABASE_ID="SEU_DATABASE_ID"
+export ACCESS_TEAM_DOMAIN="SUA_EQUIPE.cloudflareaccess.com"
+export ACCESS_AUD="AUD_DO_APP_DE_INBOX,AUD_DO_APP_DE_API"
+
+# Em um banco que já tem dados, faça backup antes de migrar:
+npm run db:export:remote
+npm run db:migrate:remote
+npm run deploy
+
 npx wrangler secret put SENTRY_CLIENT_SECRET --name hexatriage
 npx wrangler secret put HEXATRIAGE_ADMIN_TOKEN --name hexatriage
 ```
+
+No GitHub Actions, cadastre `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` como secrets, e `D1_DATABASE_ID`, `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD` como vars. O workflow de deploy por cron só publica com `AUTO_DEPLOY=true`.
 
 O deploy imprime uma URL como `https://hexatriage.SEU_SUBDOMINIO.workers.dev`. Configure a Internal Integration do Sentry com `https://.../webhooks/sentry` e marque **Alert Action**. A inbox fica em `https://.../app`: informe o `HEXATRIAGE_ADMIN_TOKEN` uma vez e o navegador mantém a sessão por 30 dias. A API também aceita `Authorization: Bearer $HEXATRIAGE_ADMIN_TOKEN` para automações.
 

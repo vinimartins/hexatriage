@@ -7,7 +7,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { CredentialSource } from '../llm/credentials';
 
-export type KeyedProvider = 'anthropic' | 'openai';
+export type KeyedProvider = 'anthropic' | 'openai' | 'deepseek';
 
 export interface EncryptedKeyRecord {
   tenantId: string;
@@ -46,7 +46,7 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
 const TENANT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const PROVIDERS: readonly KeyedProvider[] = ['anthropic', 'openai'];
+const PROVIDERS: readonly KeyedProvider[] = ['anthropic', 'openai', 'deepseek'];
 
 /** Lê a chave-mestra em base64 (32 bytes). A mensagem de erro não mostra o valor recebido. */
 export function parseMasterKey(raw: string | undefined): Buffer {
@@ -76,7 +76,7 @@ function assertTenant(tenantId: string): void {
 
 function assertProvider(provider: string): asserts provider is KeyedProvider {
   if (!(PROVIDERS as readonly string[]).includes(provider)) {
-    throw new Error('Provedor sem chave de API: use anthropic ou openai.');
+    throw new Error('Provedor sem chave de API: use anthropic, openai ou deepseek.');
   }
 }
 

@@ -17,6 +17,16 @@ test('chave salva é recuperada somente por meio da fonte de credencial', async 
   assert.equal(source.provider, 'anthropic');
 });
 
+test('cofre aceita DeepSeek como provedor com chave de API', async () => {
+  const { store, vault } = vaultWith();
+  await vault.save('cliente-1', 'deepseek', SECRET);
+  const record = await store.get('cliente-1', 'deepseek');
+  assert.equal(record?.provider, 'deepseek');
+  const source = await vault.load('cliente-1', 'deepseek');
+  assert.equal(source.getApiKey(), SECRET);
+  assert.equal(source.provider, 'deepseek');
+});
+
 test('registro armazenado não contém a chave em claro', async () => {
   const { store, vault } = vaultWith();
   await vault.save('cliente-1', 'openai', SECRET);
@@ -75,7 +85,10 @@ test('status informa configuração e data sem revelar a chave', async () => {
 test('entradas inválidas são recusadas sem ecoar a chave', async () => {
   const { vault } = vaultWith();
   await assert.rejects(vault.save('cliente com espaço', 'openai', SECRET), /tenant inválido/);
-  await assert.rejects(vault.save('cliente-1', 'ollama', SECRET), /anthropic ou openai/);
+  await assert.rejects(
+    vault.save('cliente-1', 'ollama', SECRET),
+    /anthropic, openai ou deepseek/
+  );
   await assert.rejects(vault.save('cliente-1', 'openai', '   '), /vazia/);
 });
 

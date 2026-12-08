@@ -29,9 +29,11 @@ function isProviderName(value: string): value is ProviderName {
 /** Lê HEXATRIAGE_PROVIDER, HEXATRIAGE_MODEL e, para Ollama, OLLAMA_BASE_URL. */
 export function selectionFromEnv(env: NodeJS.ProcessEnv): ModelSelection {
   const provider = env.HEXATRIAGE_PROVIDER?.trim();
-  if (!provider) throw new Error('Defina HEXATRIAGE_PROVIDER (anthropic, openai ou ollama).');
+  if (!provider) {
+    throw new Error('Defina HEXATRIAGE_PROVIDER (anthropic, openai, deepseek ou ollama).');
+  }
   if (!isProviderName(provider)) {
-    throw new Error('Provedor desconhecido: use anthropic, openai ou ollama.');
+    throw new Error('Provedor desconhecido: use anthropic, openai, deepseek ou ollama.');
   }
   const model = env.HEXATRIAGE_MODEL?.trim();
   if (!model) throw new Error('Defina HEXATRIAGE_MODEL com o nome do modelo.');
