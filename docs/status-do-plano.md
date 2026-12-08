@@ -21,7 +21,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 
 | Gate | Critério | Estado |
 | :--- | :--- | :--- |
-| **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook (servidor Node), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento, e limite de taxa no Worker (ação do operador, ver L1) |
+| **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook no servidor Node e no Worker (D1), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento |
 | **G1** Triagem confiável | 80% de concordância com o tech lead em 30 chamados reais | **Não atingido.** Falta: o conjunto de 30 chamados anonimizados e a avaliação do tech lead. A classificação atual é determinística e propositalmente simples: no exemplo, o chamado "totais duplicados" ficou como P3 e tipo indefinido, o que mostra a lacuna que o gate precisa medir |
 | **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Não iniciado.** Bloqueado por provedor de modelo e conjunto de avaliação com casos de causa conhecida |
 | **G3** Patch em sandbox | 50% dos patches passam nos testes do projeto, sem arquivo fora do escopo | **Não iniciado.** Bloqueado por G2 e pela sandbox |

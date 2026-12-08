@@ -14,6 +14,7 @@ import {
   normalizeSentryIssueAlert,
   SentryWebhookError,
 } from './engine/sentryWebhook';
+import { bucketKey, D1FailureStore, WorkerFailureLimiter } from './engine/workerRateLimiter';
 
 interface Env {
   DB: D1Database;
@@ -40,6 +41,14 @@ function respond(
       ...headers,
     },
   });
+}
+
+function rateLimited(status: { retryAfterSeconds: number }): Response {
+  return respond(
+    429,
+    { error: 'Muitas falhas de autenticação. Tente novamente mais tarde.' },
+    { 'retry-after': String(status.retryAfterSeconds) }
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -94,6 +103,12 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const requestPath = url.pathname;
   const store = createD1IncidentStore(env.DB);
+  const limiter = new WorkerFailureLimiter(new D1FailureStore(env.DB), {
+    onStoreError: () => {
+      // Falha aberta: indisponibilidade do D1 não pode bloquear tráfego legítimo.
+      console.error('[hexatriage] limitador de falhas indisponível; seguindo sem bloqueio.');
+    },
+  });
 
   if (requestPath === '/api/healthz' && request.method === 'GET') {
     try {
@@ -105,6 +120,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   }
 
   if (requestPath === '/api/login' && request.method === 'POST') {
+    const loginBucket = await bucketKey(request, 'login');
+    const loginLimit = await limiter.status(loginBucket);
+    if (loginLimit.limited) return rateLimited(loginLimit);
+
     const contentType = request.headers
       .get('content-type')
       ?.split(';', 1)[0]
@@ -121,8 +140,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
     const token = isRecord(body) && typeof body.token === 'string' ? body.token : '';
     if (!env.HEXATRIAGE_ADMIN_TOKEN || !constantTimeEqual(token, env.HEXATRIAGE_ADMIN_TOKEN)) {
+      await limiter.recordFailure(loginBucket);
       return respond(401, { error: 'Token de acesso inválido.' });
     }
+    await limiter.clear(loginBucket);
     const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
     const value = await signSession(env.HEXATRIAGE_ADMIN_TOKEN, expiresAt);
     return respond(
@@ -211,6 +232,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return respond(415, { error: 'Content-Type application/json obrigatório.' });
     }
 
+    const webhookBucket = await bucketKey(request, 'webhook');
+    const webhookLimit = await limiter.status(webhookBucket);
+    if (webhookLimit.limited) return rateLimited(webhookLimit);
+
     try {
       const rawBody = await readRawBody(request);
       const incident = await normalizeSentryIssueAlert(
@@ -220,6 +245,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         request.headers.get('sentry-hook-resource') ?? undefined
       );
       const result = await store.accept(incident);
+      await limiter.clear(webhookBucket);
       return respond(result.stored ? 202 : 200, {
         accepted: true,
         duplicate: !result.stored,
@@ -229,6 +255,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       });
     } catch (error) {
       if (error instanceof SentryWebhookError) {
+        if (error.statusCode === 401) {
+          await limiter.recordFailure(webhookBucket);
+        }
         return respond(error.statusCode, { error: error.message });
       }
       return respond(500, {
