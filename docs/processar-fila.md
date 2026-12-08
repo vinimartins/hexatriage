@@ -19,16 +19,19 @@ roda antes de qualquer escrita.
 
 ```json
 {
-  "connector": {
-    "command": "node",
-    "args": ["--import", "tsx", "connectors/exemplo-json/server.ts", "connectors/exemplo-json/chamados.exemplo.json"]
-  },
-  "mcp": {
-    "listTool": "listar_chamados",
-    "getTool": "ver_chamado",
-    "idArgument": "id",
-    "listPath": "chamados",
-    "fields": { "id": "id", "title": "titulo", "description": "descricao" }
+  "tickets": {
+    "tipo": "mcp",
+    "connector": {
+      "command": "node",
+      "args": ["--import", "tsx", "connectors/exemplo-json/server.ts", "connectors/exemplo-json/chamados.exemplo.json"]
+    },
+    "mcp": {
+      "listTool": "listar_chamados",
+      "getTool": "ver_chamado",
+      "idArgument": "id",
+      "listPath": "chamados",
+      "fields": { "id": "id", "title": "titulo", "description": "descricao" }
+    }
   },
   "fila": { "entrada": "fila.json", "resultados": "resultados.jsonl" },
   "repositorio": { "owner": "dono", "repo": "projeto", "baseRef": "main" },
@@ -42,7 +45,18 @@ roda antes de qualquer escrita.
 }
 ```
 
+Alternativa sem MCP, lendo direto o spool JSONL da inbox Sentry:
+
+```json
+{
+  "tickets": { "tipo": "sentry-jsonl", "caminho": "/var/lib/hexatriage/incidents.jsonl" }
+}
+```
+
+A forma antiga, com `connector` e `mcp` no topo, continua aceita.
+
 - `fila.entrada`: JSON no formato `{ "pendentes": [{ "ticketId": "...", "candidatePaths": ["..."] }] }`.
+- `tickets.tipo: "sentry-jsonl"`: cada incidente vira o chamado `sentry:<sourceEventId>`; use `npm run fila:do-sentry -- <incidents.jsonl> <fila.json>` para gerar a fila a partir dos stack frames.
 - `fila.resultados`: JSON Lines; itens já registrados não são reprocessados.
 - `repositorio.baseRef`: opcional; o padrão é a branch padrão do repositório. Nomes de branch e caminhos de arquivo passam por validação antes de qualquer chamada ao GitHub.
 - `sandbox.testCommand`: lista não vazia; roda dentro do contêiner com a raiz do projeto montada em `/work`.
@@ -51,6 +65,25 @@ roda antes de qualquer escrita.
 A configuração inteira é validada antes de abrir o conector, ler a fila ou
 chamar o modelo. Um problema de forma interrompe a execução com a lista de
 campos inválidos.
+
+## Do incidente Sentry ao chamado
+
+O Worker grava incidentes no D1; o servidor Node grava no spool JSONL. Para o
+pipeline usar o spool do Node:
+
+```bash
+npm run fila:do-sentry -- /var/lib/hexatriage/incidents.jsonl fila.json
+```
+
+- Cada incidente vira `sentry:<sourceEventId>`; itens já presentes na fila são preservados.
+- Caminhos candidatos saem dos stack frames: `webpack:///./src/a.ts`, `file:///app/src/a.ts`,
+  `/home/app/src/a.ts` e `https://host/src/a.ts` viram `src/a.ts`.
+- `node_modules`, `node:`, caminho absoluto sem raiz conhecida e qualquer segmento `..`
+  ou vazio são descartados. No máximo 10 caminhos por incidente.
+- Incidente sem caminho seguro entra com lista vazia e o pipeline escala para humano
+  dizendo que falta escopo — não inventa arquivo.
+
+O spool do Worker (D1) não é lido por este comando: exporte-o antes, se necessário.
 
 ## Variáveis de ambiente
 

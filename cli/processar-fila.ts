@@ -11,10 +11,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { connectStdioToolCaller } from '../src/adapters/mcp/stdioToolCaller';
 import { McpTicketSource } from '../src/adapters/mcp/mcpTicketSource';
+import type { McpTicketSourceConfig } from '../src/adapters/mcp/mcpTicketSource';
 import {
   ConnectorCheckConfig,
   validateConnectorConfig,
 } from '../src/adapters/mcp/connectorCheck';
+import { SentryIncidentTicketSource } from '../src/adapters/tickets/sentryIncidentTicketSource';
 import { FilaArquivoJson } from '../src/adapters/fila/filaArquivoJson';
 import { GitHubAdapter } from '../src/adapters/github/githubAdapter';
 import { DockerSandboxOps } from '../src/adapters/sandbox/dockerSandbox';
@@ -29,8 +31,18 @@ import { estimarCustoUsd, limitsFromEnv, RuntimeLimits } from '../src/adapters/l
 import { createLanguageModelPort } from '../src/adapters/llm/patchPort';
 import { redactSensitiveData } from '../src/oss/piiRedactor';
 import { processarFila, ModoDaCelula } from '../src/core/usecases/processarFila';
+import type { TicketSourcePort } from '../src/core/ports/triagePorts';
 
-export interface FilaConfig extends ConnectorCheckConfig {
+export type FonteDeChamados =
+  | {
+      tipo: 'mcp';
+      connector: ConnectorCheckConfig['connector'];
+      mcp: McpTicketSourceConfig;
+    }
+  | { tipo: 'sentry-jsonl'; caminho: string };
+
+export interface FilaConfig {
+  tickets: FonteDeChamados;
   fila: {
     entrada: string;
     resultados: string;
@@ -66,10 +78,52 @@ function textoObrigatorio(value: unknown, nome: string, problems: string[]): str
   return value.trim();
 }
 
+function parseFonte(raw: Record<string, unknown>, problems: string[]): FonteDeChamados | undefined {
+  const tickets = raw.tickets;
+  if (tickets === undefined) {
+    // Forma anterior: connector e mcp no topo. Mantida para não quebrar configs existentes.
+    const problemasLegado = validateConnectorConfig(raw);
+    if (problemasLegado.length > 0) {
+      problems.push(...problemasLegado);
+      return undefined;
+    }
+    return {
+      tipo: 'mcp',
+      connector: (raw as unknown as ConnectorCheckConfig).connector,
+      mcp: (raw as unknown as ConnectorCheckConfig).mcp,
+    };
+  }
+  if (!isRecord(tickets)) {
+    problems.push('tickets precisa ser um objeto.');
+    return undefined;
+  }
+  if (tickets.tipo === 'sentry-jsonl') {
+    const caminho = textoObrigatorio(tickets.caminho, 'tickets.caminho', problems);
+    return caminho === undefined ? undefined : { tipo: 'sentry-jsonl', caminho };
+  }
+  if (tickets.tipo === 'mcp') {
+    const problemasMcp = validateConnectorConfig(tickets);
+    if (problemasMcp.length > 0) {
+      problems.push(...problemasMcp);
+      return undefined;
+    }
+    return {
+      tipo: 'mcp',
+      connector: (tickets as unknown as ConnectorCheckConfig).connector,
+      mcp: (tickets as unknown as ConnectorCheckConfig).mcp,
+    };
+  }
+  problems.push('tickets.tipo precisa ser "mcp" ou "sentry-jsonl".');
+  return undefined;
+}
+
 /** Valida a configuração antes de qualquer conexão, leitura de fila ou chamada de modelo. */
 export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
-  const problems = validateConnectorConfig(raw);
-  if (!isRecord(raw)) return { problems };
+  if (!isRecord(raw)) {
+    return { problems: ['A configuração deve ser um objeto JSON.'] };
+  }
+  const problems: string[] = [];
+  const tickets = parseFonte(raw, problems);
 
   const fila = raw.fila;
   if (!isRecord(fila)) {
@@ -127,8 +181,7 @@ export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
   return {
     problems: [],
     config: {
-      connector: (raw as unknown as ConnectorCheckConfig).connector,
-      mcp: (raw as unknown as ConnectorCheckConfig).mcp,
+      tickets: tickets as FonteDeChamados,
       fila: {
         entrada: String((fila as Record<string, unknown>).entrada),
         resultados: String((fila as Record<string, unknown>).resultados),
@@ -234,11 +287,23 @@ async function main(): Promise<number> {
     },
   });
 
-  const connection = await connectStdioToolCaller({
-    command: config.connector.command,
-    args: config.connector.args,
-    env: config.connector.env,
-  });
+  let connection: Awaited<ReturnType<typeof connectStdioToolCaller>> | undefined;
+  let tickets: TicketSourcePort;
+  if (config.tickets.tipo === 'mcp') {
+    try {
+      connection = await connectStdioToolCaller({
+        command: config.tickets.connector.command,
+        args: config.tickets.connector.args,
+        env: config.tickets.connector.env,
+      });
+    } catch {
+      console.error('Não foi possível iniciar o conector MCP.');
+      return 2;
+    }
+    tickets = new McpTicketSource(connection, config.tickets.mcp);
+  } else {
+    tickets = new SentryIncidentTicketSource(config.tickets.caminho);
+  }
 
   try {
     const github = new GitHubAdapter({
@@ -266,7 +331,7 @@ async function main(): Promise<number> {
       limite: config.limite,
       modo: config.modo,
       deps: {
-        tickets: new McpTicketSource(connection, config.mcp),
+        tickets,
         repository: github,
         model,
         sandbox,
@@ -284,7 +349,7 @@ async function main(): Promise<number> {
     );
     return resultados.some((resultado) => resultado.status === 'erro') ? 1 : 0;
   } finally {
-    await connection.close();
+    await connection?.close();
   }
 }
 

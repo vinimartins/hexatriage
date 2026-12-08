@@ -83,3 +83,43 @@ test('timeoutMs precisa ser inteiro positivo', () => {
   const valido = parseFilaConfig(configValida({ sandbox: { testCommand: ['npm', 'test'], timeoutMs: 5000 } }));
   assert.equal(valido.config?.sandbox.timeoutMs, 5000);
 });
+
+test('fonte sentry-jsonl substitui o conector MCP', () => {
+  const { config, problems } = parseFilaConfig(
+    configValida({ tickets: { tipo: 'sentry-jsonl', caminho: 'incidents.jsonl' } })
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(config?.tickets, { tipo: 'sentry-jsonl', caminho: 'incidents.jsonl' });
+});
+
+test('fonte sentry-jsonl exige caminho', () => {
+  const { problems } = parseFilaConfig(configValida({ tickets: { tipo: 'sentry-jsonl' } }));
+  assert.match(problems.join('\n'), /tickets\.caminho/);
+});
+
+test('tipo de fonte desconhecido é recusado', () => {
+  const { problems } = parseFilaConfig(configValida({ tickets: { tipo: 'planilha' } }));
+  assert.match(problems.join('\n'), /tickets\.tipo/);
+});
+
+test('fonte MCP explícita mantém connector e mcp', () => {
+  const base = configValida();
+  const { config, problems } = parseFilaConfig(
+    configValida({
+      connector: undefined,
+      mcp: undefined,
+      tickets: { tipo: 'mcp', connector: base.connector, mcp: base.mcp },
+    })
+  );
+  assert.deepEqual(problems, []);
+  assert.equal(config?.tickets.tipo, 'mcp');
+  if (config?.tickets.tipo === 'mcp') {
+    assert.deepEqual(config.tickets.connector, base.connector);
+    assert.deepEqual(config.tickets.mcp, base.mcp);
+  }
+});
+
+test('configuração antiga com connector e mcp no topo continua válida', () => {
+  const { config } = parseFilaConfig(configValida());
+  assert.equal(config?.tickets.tipo, 'mcp');
+});

@@ -6,7 +6,7 @@ O serviço recebe issue alerts do Sentry, verifica `Sentry-Hook-Signature` sobre
 
 O código está sob Apache-2.0. Nenhum modelo é chamado pelo serviço e nenhum arquivo do repositório é enviado para fora. Sentry `event_alert` é o único conector ligado ao serviço.
 
-Há adaptadores prontos, ligados só pela CLI (não pelo Worker): modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1), sandbox Docker endurecida e o fluxo de triagem com rascunho de PR. `npm run processar-fila -- <config.json>` executa esse fluxo com conector MCP, repositório e modelo reais; `npm run simular` roda o mesmo fluxo com adapters falsos. Ver `docs/status-do-plano.md` para o que falta antes de uso real.
+Há adaptadores prontos, ligados só pela CLI (não pelo Worker): modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1), sandbox Docker endurecida e o fluxo de triagem com rascunho de PR. `npm run processar-fila -- <config.json>` executa esse fluxo com conector MCP, spool da inbox Sentry, repositório e modelo reais; `npm run simular` roda o mesmo fluxo com adapters falsos. Ver `docs/status-do-plano.md` para o que falta antes de uso real.
 
 ## Funcionalidades disponíveis
 
@@ -16,7 +16,8 @@ Há adaptadores prontos, ligados só pela CLI (não pelo Worker): modelos (Anthr
 - Serviço web: recebe Sentry `event_alert`, grava incidentes normalizados em JSONL (Node.js) ou D1 (Cloudflare Workers) e remove duplicatas mesmo após reiniciar.
 - Inbox em `/app`: login com o token administrativo uma única vez, sessão em cookie `HttpOnly` assinado por 30 dias, busca de incidentes e detalhes com stack frames.
 - API: `GET /api/healthz`, `GET /api/incidents`, `GET /api/incidents/:eventId` e `GET /api/metrics` (autenticado).
-- Pipeline `npm run processar-fila`: lê a fila, busca o chamado no conector MCP, diagnostica com o modelo escolhido, propõe patch, valida na sandbox e abre PR em rascunho. O padrão é `planejar` (não escreve); `executar` exige `--confirmar`.
+- Pipeline `npm run processar-fila`: lê a fila, busca o chamado no conector MCP **ou** no spool JSONL da inbox Sentry, diagnostica com o modelo escolhido, propõe patch, valida na sandbox e abre PR em rascunho. O padrão é `planejar` (não escreve); `executar` exige `--confirmar`.
+- `npm run fila:do-sentry`: converte incidentes do spool da inbox em itens da fila, com caminhos candidatos derivados dos stack frames.
 
 O receiver aceita somente `event_alert` com `action: triggered`; outros recursos ou ações não são ingeridos.
 
