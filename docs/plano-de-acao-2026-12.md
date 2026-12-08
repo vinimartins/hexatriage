@@ -31,7 +31,7 @@ O que falta é: consolidar a linha canônica, externalizar a configuração de d
 | GitHub Actions | Sem secrets/vars configurados; deploy por cron inoperante |
 | Ollama local | Disponível, com `qwen2.5-coder` |
 | Docker | Disponível (29.1.3) |
-| Gate 2 sintético | 8/10 (80%) com `qwen2.5-coder`; ainda não validado com dados reais |
+| Gate 2 sintético | Reconfirmado em 2026-12-07 na linha canônica: 7/10 (70%) com `qwen2.5-coder`; ainda não validado com dados reais |
 
 **Riscos imediatos:** deployar a linha errada, perder a configuração real de produção, manter o CI de deploy quebrado por falta de credenciais.
 
@@ -233,4 +233,9 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Fase 1.1 — rate limit no Worker | Contador no D1, 10 falhas/15 min por rota+IP; migration `0004`; testes unitários e integração local com `wrangler dev` |
 | 2026-12-07 | Deploy do rate limit | Worker `b34dc477-c104-4cd6-b50b-040040ffbef7`; 1 falha real registrada no D1 e bucket de teste removido |
 | 2026-12-07 | Fase 1.5 — limpeza periódica | Contadores com mais de 24 h são removidos no healthcheck; a conta já usa os 5 cron triggers do plano gratuito. Incidentes não são tocados |
+| 2026-12-07 | Deploy final da Fase 1 | Worker `fe298d72-425f-4217-9bdc-89699bdb57be`; cron recusado pelo limite da conta e substituído pelo healthcheck |
+| 2026-12-07 | Limpeza validada em produção | Bucket antigo removido no healthcheck; bucket recente preservado; teste limpo |
+| 2026-12-07 | Gate 2 sintético na linha canônica | 7/10 (70%) com `ollama/qwen2.5-coder`; resultado em `evals/resultados/` (fora do git) |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
+| — | Rotação de segredos | Bloqueada: exige acesso do titular aos segredos de produção |
+| — | Piloto real (G1–G4) | Bloqueado: faltam 30 chamados anonimizados, tech lead e GitHub App |
