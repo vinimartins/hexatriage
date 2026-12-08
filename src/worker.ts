@@ -15,6 +15,7 @@ import {
   SentryWebhookError,
 } from './engine/sentryWebhook';
 import { bucketKey, D1FailureStore, WorkerFailureLimiter } from './engine/workerRateLimiter';
+import { pruneRateLimitBuckets } from './engine/workerMaintenance';
 
 interface Env {
   DB: D1Database;
@@ -276,5 +277,14 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handleRequest(request, env);
+  },
+
+  /** Cron diário: remove contadores de falhas antigos, sem tocar em incidentes. */
+  scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): void {
+    ctx.waitUntil(
+      pruneRateLimitBuckets(env.DB).catch(() => {
+        console.error('[hexatriage] falha ao limpar contadores de falhas antigos.');
+      })
+    );
   },
 };
