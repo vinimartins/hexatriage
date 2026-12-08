@@ -17,9 +17,6 @@ database_id = "SUBSTITUA_PELO_ID_DO_SEU_D1"
 [observability]
 enabled = true
 
-[triggers]
-crons = ["17 3 * * *"]
-
 [vars]
 ACCESS_TEAM_DOMAIN = "SUA_EQUIPE.cloudflareaccess.com"
 ACCESS_AUD = "SEU_AUD_DO_ACCESS"

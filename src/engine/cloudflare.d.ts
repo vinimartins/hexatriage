@@ -25,11 +25,6 @@ interface Fetcher {
   fetch(request: Request): Promise<Response>;
 }
 
-interface ScheduledEvent {
-  scheduledTime: number;
-  cron: string;
-}
-
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }

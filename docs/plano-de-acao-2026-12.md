@@ -232,5 +232,5 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Smoke test de produção | `healthz` 200; `/app` 302 para Access; API e webhook sem credencial 401; 4 incidentes no D1 |
 | 2026-12-07 | Fase 1.1 — rate limit no Worker | Contador no D1, 10 falhas/15 min por rota+IP; migration `0004`; testes unitários e integração local com `wrangler dev` |
 | 2026-12-07 | Deploy do rate limit | Worker `b34dc477-c104-4cd6-b50b-040040ffbef7`; 1 falha real registrada no D1 e bucket de teste removido |
-| 2026-12-07 | Fase 1.5 — limpeza periódica | Cron diário remove contadores de falhas com mais de 24 h; incidentes não são tocados |
+| 2026-12-07 | Fase 1.5 — limpeza periódica | Contadores com mais de 24 h são removidos no healthcheck; a conta já usa os 5 cron triggers do plano gratuito. Incidentes não são tocados |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
