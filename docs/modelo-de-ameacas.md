@@ -24,7 +24,7 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 
 | # | Ameaça | Controle | Estado |
 | :--- | :--- | :--- | :--- |
-| T1 | Força bruta no token administrativo | Limite de 10 falhas por IP em 15 minutos, resposta 429 com `Retry-After` (`src/engine/rateLimiter.ts`) | Implementado no servidor Node. No Worker, ver a lacuna L1 |
+| T1 | Força bruta no token administrativo | Limite de 10 falhas por rota+IP em 15 minutos, resposta 429 com `Retry-After` (`src/engine/rateLimiter.ts` e `src/engine/workerRateLimiter.ts` + D1) | Implementado no servidor Node e no Worker |
 | T2 | Webhook forjado | Verificação HMAC sobre os bytes exatos do corpo, comparação em tempo constante | Implementado |
 | T3 | Abuso de webhook com assinatura inválida | Mesmo limite de T1, aplicado a falhas de assinatura | Implementado no servidor Node |
 | T4 | Token em texto claro no navegador | Cookie `HttpOnly` assinado com expiração de 30 dias | Implementado |
@@ -40,7 +40,7 @@ Versão: 1 · Escopo: inbox de incidentes, conectores MCP e, nas próximas fases
 
 ## Lacunas conhecidas
 
-- **L1 — Limite de falhas no Worker.** O limitador do servidor Node vive na memória do processo. Num Worker da Cloudflare, cada instância tem a sua, então o limite não é global. **Ação:** configurar uma regra de limite de taxa na Cloudflare para `/api/login` e `/webhooks/sentry`. Isso precisa ser feito pelo operador na conta dele.
+- **L1 — Limite de falhas no Worker (resolvido em 2026-12-07).** O contador agora vive no D1 (`rate_limit_failures`), compartilhado entre isolates. A chave é o hash de rota+IP, sem guardar o IP em claro; falhas de login e de assinatura contam, sucessos limpam o contador. Se o D1 estiver indisponível, o limitador falha aberto para não bloquear tráfego legítimo; HMAC e token continuam sendo os controles primários.
 - **L2 — IP atrás de proxy.** O limitador usa o endereço de socket. Atrás de um proxy reverso, todos os clientes aparecem com o IP do proxy, o que bloqueia mais do que deveria. **Ação:** o operador deve configurar o proxy para tratar `X-Forwarded-For` apenas do próprio proxy. Ainda não há suporte a essa configuração.
 - **L3 — Redação de PII é heurística.** Não substitui revisão de dados sensíveis antes de compartilhar qualquer conteúdo.
 
