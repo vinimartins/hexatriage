@@ -1,10 +1,12 @@
-// Adaptador de sandbox para SandboxPort. Aplica o patch numa cópia descartável e roda os testes.
+// Adaptador de sandbox para SandboxPort. Aplica o patch numa cópia descartável e roda as verificações.
 // As operações de disco e processo são injetadas: a implementação real (container/processo isolado)
 // fica fora deste arquivo e precisa ser testada num ambiente com isolamento de verdade.
 // Garantias deste adaptador, independentes da implementação das operações:
 // - o workspace é sempre removido, mesmo quando algo falha;
 // - caminhos de patch fora da raiz são recusados antes de qualquer escrita;
-// - a saída de teste enviada de volta é limitada.
+// - a saída de verificação enviada de volta é limitada;
+// - a primeira verificação que falha interrompe as seguintes: lint quebrado não
+//   esconde teste quebrado nem gasta tempo com o resto.
 
 import type { FileChange, SandboxPort } from '../../core/ports/triagePorts';
 
@@ -16,25 +18,67 @@ export interface SandboxOps {
   removeWorkspace(dir: string): Promise<void>;
 }
 
+export interface SandboxCommand {
+  /** Rótulo curto no resumo, ex.: "testes", "lint", "typecheck". */
+  name: string;
+  command: string[];
+  /** Tempo limite só deste comando; sem valor, vale o `timeoutMs` geral. */
+  timeoutMs?: number;
+}
+
 export interface SandboxOptions {
-  testCommand: string[];
+  /** Uma verificação só, chamada "testes". Mantido para configs antigas. */
+  testCommand?: string[];
+  /** Várias verificações, na ordem em que devem rodar. */
+  commands?: SandboxCommand[];
   timeoutMs?: number;
   maxOutputChars?: number;
 }
 
 const TIMEOUT_PADRAO_MS = 300_000;
 const SAIDA_PADRAO = 1500;
+const MAXIMO_DE_COMANDOS = 10;
 
 export function caminhoSeguro(path: string): boolean {
   return !path.startsWith('/') && !/^[a-zA-Z]:/.test(path) && !path.split('/').includes('..') && path.length > 0;
 }
 
+/** Resolve `commands`/`testCommand` numa lista validada de verificações. */
+export function comandosDeVerificacao(options: SandboxOptions): SandboxCommand[] {
+  const comandos =
+    options.commands ??
+    (options.testCommand && options.testCommand.length > 0 ? [{ name: 'testes', command: options.testCommand }] : []);
+  if (comandos.length === 0) throw new Error('Comando de teste da sandbox ausente.');
+  if (comandos.length > MAXIMO_DE_COMANDOS) {
+    throw new Error(`A sandbox aceita no máximo ${MAXIMO_DE_COMANDOS} verificações.`);
+  }
+  const nomes = new Set<string>();
+  for (const comando of comandos) {
+    if (comando.name.trim() === '') throw new Error('Verificação da sandbox sem nome.');
+    if (nomes.has(comando.name)) throw new Error(`Verificação repetida na sandbox: ${comando.name}.`);
+    nomes.add(comando.name);
+    if (comando.command.length === 0 || comando.command.some((parte) => parte.trim() === '')) {
+      throw new Error(`Verificação ${comando.name} sem comando válido.`);
+    }
+    if (comando.timeoutMs !== undefined && (!Number.isInteger(comando.timeoutMs) || comando.timeoutMs < 1)) {
+      throw new Error(`Tempo limite inválido na verificação ${comando.name}.`);
+    }
+  }
+  return comandos;
+}
+
+function trechoLimitado(output: string, limite: number): string {
+  return output.length <= limite ? output : `…${output.slice(-limite)}`;
+}
+
 export class SandboxRunner implements SandboxPort {
+  private readonly comandos: SandboxCommand[];
+
   constructor(
     private readonly ops: SandboxOps,
     private readonly options: SandboxOptions
   ) {
-    if (options.testCommand.length === 0) throw new Error('Comando de teste da sandbox ausente.');
+    this.comandos = comandosDeVerificacao(options);
   }
 
   async verify(patch: FileChange[]): Promise<{ passed: boolean; summary: string }> {
@@ -47,20 +91,34 @@ export class SandboxRunner implements SandboxPort {
       for (const arquivo of patch) {
         await this.ops.writeFile(dir, arquivo.path, arquivo.content);
       }
-      const resultado = await this.ops.runTests(
-        dir,
-        this.options.testCommand,
-        this.options.timeoutMs ?? TIMEOUT_PADRAO_MS
-      );
-      const passou = resultado.exitCode === 0 && !resultado.timedOut;
       const limite = this.options.maxOutputChars ?? SAIDA_PADRAO;
-      const trecho = resultado.output.slice(-limite);
-      const resumo = resultado.timedOut
-        ? 'Testes excederam o tempo limite.'
-        : passou
-          ? 'Testes do projeto passaram.'
-          : `Testes falharam (código ${resultado.exitCode}).`;
-      return { passed: passou, summary: passou ? resumo : `${resumo}\n${trecho}` };
+      const executadas: string[] = [];
+      for (const comando of this.comandos) {
+        const resultado = await this.ops.runTests(
+          dir,
+          comando.command,
+          comando.timeoutMs ?? this.options.timeoutMs ?? TIMEOUT_PADRAO_MS
+        );
+        if (resultado.timedOut) {
+          return {
+            passed: false,
+            summary: `Verificação ${comando.name} excedeu o tempo limite.${
+              resultado.output ? `\n${trechoLimitado(resultado.output, limite)}` : ''
+            }`,
+          };
+        }
+        if (resultado.exitCode !== 0) {
+          return {
+            passed: false,
+            summary: `Verificação ${comando.name} falhou (código ${resultado.exitCode}).\n${trechoLimitado(resultado.output, limite)}`,
+          };
+        }
+        executadas.push(comando.name);
+      }
+      return {
+        passed: true,
+        summary: `Verificações passaram: ${executadas.join(', ')}.`,
+      };
     } finally {
       await this.ops.removeWorkspace(dir);
     }

@@ -46,6 +46,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
   - CLI `npm run triagem -- <config.json>`, que lista, classifica e gera o relatório a partir de um conector.
 - **Fase 4 (parcial, só o que não depende de dados reais)**
   - Sandbox com imagem fixada por digest, `--read-only`, `--cpus 1`, sem rede, sem capacidades, `no-new-privileges`, limites de memória/processos, `/tmp` em tmpfs e cópia descartável que exclui `.env*`, `.npmrc`, `.netrc`, `.git-credentials`, chaves e certificados.
+  - Várias verificações por execução (`lint`, `typecheck`, `testes` etc.), em ordem, com tempo limite geral ou por comando; a primeira falha interrompe as seguintes.
   - Guarda de integridade dos testes: patch que esvazia arquivo de teste, usa `.only` ou reduz a quantidade de declarações escala para humano antes da sandbox.
   - Testes de prompt injection para chamado e conteúdo de arquivo (delimitadores não podem ser fechados pelo dado).
 - **Premissa de segurança**
@@ -74,7 +75,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Cofre de chaves por tenant: AES-256-GCM, registro amarrado ao tenant e ao provedor, chave-mestra de 32 bytes fora do banco. Primitivo apenas: falta persistência real e KMS.
 - Documentação de credenciais com fontes primárias: `docs/seguranca-credenciais.md`.
 - Custo controlado: teto configurável de tempo, tokens de saída, chamadas e tokens totais por execução; consumo logado sem prompt nem dado do chamado e custo estimado só com preço informado pelo operador.
-- 259 testes na linha canônica (258 passando, 1 skip), com checagem de tipos.
+- 268 testes na linha canônica (267 passando, 1 skip), com checagem de tipos.
 
 ## Persistência do cofre: Cloudflare D1
 
@@ -101,7 +102,7 @@ Ainda falta, com credenciais reais: GitHub App (criada pelo titular), execução
 - Parser da resposta de patch (`src/core/domain/patchOutput.ts`): JSON, caminhos só dentro do contexto, sem traversal, limites de tamanho, erros sem eco do conteúdo.
 - Porta de modelo com patch (`src/adapters/llm/patchPort.ts`): redação obrigatória antes do envio e parser antes do retorno.
 - Adaptador GitHub (`src/adapters/github/githubAdapter.ts`): leitura, branch, commit em árvore, PR com `draft: true` conferido na resposta. Sem rota de merge; token nunca em erro. O teste achou e corrigiu o uso de `%2F` em nomes de branch.
-- Adaptador de sandbox (`src/adapters/sandbox/sandboxRunner.ts`): workspace sempre removido, caminhos checados antes da escrita, saída limitada. As operações de disco e processo são injetadas.
+- Adaptador de sandbox (`src/adapters/sandbox/sandboxRunner.ts`): workspace sempre removido, caminhos checados antes da escrita, saída limitada por verificação e parada na primeira falha. As operações de disco e processo são injetadas.
 - Integração (`src/adapters/integracao/`): fluxo completo com adaptadores reais e dublês de rede.
 
 Continua dependendo de algo real: a execução da sandbox com isolamento de verdade, a GitHub App (token de instalação), o modelo com chave ou saldo e a avaliação com casos reais (Gates 1 a 4).

@@ -37,7 +37,10 @@ roda antes de qualquer escrita.
   "repositorio": { "owner": "dono", "repo": "projeto", "baseRef": "main" },
   "sandbox": {
     "projectDir": ".",
-    "testCommand": ["npm", "test"],
+    "commands": [
+      { "name": "lint", "command": ["npm", "run", "lint"] },
+      { "name": "testes", "command": ["npm", "test"], "timeoutMs": 600000 }
+    ],
     "timeoutMs": 600000
   },
   "modo": "planejar",
@@ -59,7 +62,9 @@ A forma antiga, com `connector` e `mcp` no topo, continua aceita.
 - `tickets.tipo: "sentry-jsonl"`: cada incidente vira o chamado `sentry:<sourceEventId>`; use `npm run fila:do-sentry -- <incidents.jsonl> <fila.json>` para gerar a fila a partir dos stack frames.
 - `fila.resultados`: JSON Lines; itens já registrados não são reprocessados.
 - `repositorio.baseRef`: opcional; o padrão é a branch padrão do repositório. Nomes de branch e caminhos de arquivo passam por validação antes de qualquer chamada ao GitHub.
-- `sandbox.testCommand`: lista não vazia; roda dentro do contêiner com a raiz do projeto montada em `/work`.
+- `sandbox.commands`: lista não vazia de verificações, na ordem de execução. Cada item tem `name` (rótulo no resumo), `command` (lista não vazia, sem shell) e `timeoutMs` opcional. Roda dentro do contêiner com a raiz do projeto montada em `/work`. A primeira que falha interrompe as seguintes.
+- `sandbox.testCommand`: forma antiga de uma verificação só, equivalente a `commands: [{ "name": "testes", "command": [...] }]`. Não pode ser usada junto com `commands`.
+- `sandbox.timeoutMs`: tempo limite padrão de cada verificação; `commands[].timeoutMs` tem precedência.
 - `limite`: inteiro entre 1 e 20.
 
 A configuração inteira é validada antes de abrir o conector, ler a fila ou

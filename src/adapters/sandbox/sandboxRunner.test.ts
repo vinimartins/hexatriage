@@ -79,3 +79,87 @@ test('comando de teste vazio é recusado na construção', () => {
   const { ops } = operacoes();
   assert.throws(() => new SandboxRunner(ops, { testCommand: [] }), /ausente/);
 });
+
+test('várias verificações rodam na ordem e o resumo lista todas', async () => {
+  const vistos: string[][] = [];
+  const { ops } = operacoes({
+    runTests: async (_dir, command) => {
+      vistos.push(command);
+      return { exitCode: 0, output: 'ok' };
+    },
+  });
+  const r = await new SandboxRunner(ops, {
+    commands: [
+      { name: 'lint', command: ['npm', 'run', 'lint'] },
+      { name: 'testes', command: ['npm', 'test'] },
+    ],
+  }).verify(patch);
+  assert.equal(r.passed, true);
+  assert.deepEqual(vistos, [['npm', 'run', 'lint'], ['npm', 'test']]);
+  assert.match(r.summary, /lint, testes/);
+});
+
+test('primeira verificação que falha interrompe as seguintes', async () => {
+  const vistos: string[] = [];
+  const { ops } = operacoes({
+    runTests: async (_dir, command) => {
+      vistos.push(command[0]);
+      return command[0] === 'lint'
+        ? { exitCode: 2, output: 'erro de lint' }
+        : { exitCode: 0, output: 'ok' };
+    },
+  });
+  const r = await new SandboxRunner(ops, {
+    commands: [
+      { name: 'lint', command: ['lint'] },
+      { name: 'testes', command: ['testes'] },
+    ],
+  }).verify(patch);
+  assert.equal(r.passed, false);
+  assert.deepEqual(vistos, ['lint']);
+  assert.match(r.summary, /Verificação lint falhou \(código 2\)/);
+  assert.match(r.summary, /erro de lint/);
+});
+
+test('timeout de uma verificação nomeia qual estourou', async () => {
+  const { ops } = operacoes({ runTests: async () => ({ exitCode: 1, output: '', timedOut: true }) });
+  const r = await new SandboxRunner(ops, {
+    commands: [{ name: 'typecheck', command: ['tsc'] }],
+  }).verify(patch);
+  assert.equal(r.passed, false);
+  assert.match(r.summary, /typecheck excedeu o tempo limite/);
+});
+
+test('tempo limite por verificação tem precedência sobre o geral', async () => {
+  const tempos: number[] = [];
+  const { ops } = operacoes({
+    runTests: async (_dir, _command, timeoutMs) => {
+      tempos.push(timeoutMs);
+      return { exitCode: 0, output: '' };
+    },
+  });
+  await new SandboxRunner(ops, {
+    timeoutMs: 111,
+    commands: [
+      { name: 'rápida', command: ['a'], timeoutMs: 5 },
+      { name: 'padrão', command: ['b'] },
+    ],
+  }).verify(patch);
+  assert.deepEqual(tempos, [5, 111]);
+});
+
+test('configurações inválidas de verificação são recusadas', () => {
+  const { ops } = operacoes();
+  assert.throws(() => new SandboxRunner(ops, { commands: [{ name: ' ', command: ['a'] }] }), /sem nome/);
+  assert.throws(() => new SandboxRunner(ops, { commands: [{ name: 'a', command: [] }] }), /sem comando válido/);
+  assert.throws(
+    () => new SandboxRunner(ops, { commands: [{ name: 'a', command: ['x'], timeoutMs: 0 }] }),
+    /Tempo limite inválido/
+  );
+  const repetidas = Array.from({ length: 11 }, (_, i) => ({ name: `c${i}`, command: ['x'] }));
+  assert.throws(() => new SandboxRunner(ops, { commands: repetidas }), /no máximo 10/);
+  assert.throws(
+    () => new SandboxRunner(ops, { commands: [{ name: 'a', command: ['x'] }, { name: 'a', command: ['y'] }] }),
+    /repetida/
+  );
+});

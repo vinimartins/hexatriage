@@ -249,6 +249,7 @@ Premissa: 1 desenvolvedor em tempo integral + apoio parcial de segurança e IA.
 | 2026-12-07 | Fase 5.1 — endurecimento do GitHub | Caminhos com `..`, barra inicial ou segmento vazio e refs com `~^:?*[\`, `..` ou `.lock` são recusados antes da rede; arquivo acima de 1 MB é recusado |
 | 2026-12-07 | Fase 2.4 — Sentry na mesma fila | `npm run fila:do-sentry` converte o spool JSONL em fila; `tickets.tipo: "sentry-jsonl"` lê o mesmo spool no pipeline, com candidatos derivados dos stack frames e sem inventar arquivo |
 | 2026-12-07 | Fase 5.2 — corpo do PR | Rascunho passa a listar limitações e checklist de revisão, além de RCA, Blast Radius, sandbox e aviso de revisão humana |
+| 2026-12-07 | Fase 4.3 — verificações múltiplas | `sandbox.commands` roda lint, typecheck e testes em ordem, com tempo limite geral ou por comando; a primeira falha interrompe as seguintes e o resumo nomeia qual falhou |
 | — | Deploy via CI | Bloqueado até `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` serem cadastrados pelo titular |
 | — | `actions/setup-node` v7 | Bloqueado: o token do `gh` não tem escopo `workflow` para mesclar mudanças em `.github/workflows` |
 | 2026-12-07 | Fase 0.8 — higiene do repositório | Secret scanning e push protection já ativos; Dependabot semanal e security updates habilitados |
