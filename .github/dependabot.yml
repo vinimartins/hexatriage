@@ -1,0 +1,17 @@
+# Atualizações de dependências e actions, uma vez por semana.
+# Os PRs passam pelo check "verify" e pela revisão humana exigida na main.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
