@@ -21,6 +21,7 @@ import { FilaArquivoJson } from '../src/adapters/fila/filaArquivoJson';
 import { GitHubAdapter } from '../src/adapters/github/githubAdapter';
 import { DockerSandboxOps } from '../src/adapters/sandbox/dockerSandbox';
 import { SandboxRunner } from '../src/adapters/sandbox/sandboxRunner';
+import type { SandboxCommand } from '../src/adapters/sandbox/sandboxRunner';
 import {
   createModels,
   ModelSelection,
@@ -54,7 +55,10 @@ export interface FilaConfig {
   };
   sandbox: {
     projectDir?: string;
-    testCommand: string[];
+    /** Verificações na ordem de execução: lint, typecheck, testes etc. */
+    commands: SandboxCommand[];
+    /** Forma antiga de uma verificação só; aceita quando `commands` está ausente. */
+    testCommand?: string[];
     timeoutMs?: number;
   };
   modo: ModoDaCelula;
@@ -118,6 +122,63 @@ function parseFonte(raw: Record<string, unknown>, problems: string[]): FonteDeCh
 }
 
 /** Valida a configuração antes de qualquer conexão, leitura de fila ou chamada de modelo. */
+/** Lê `sandbox.commands` ou a forma antiga `sandbox.testCommand`, sem aceitar as duas. */
+function parseComandosDaSandbox(
+  sandbox: Record<string, unknown>,
+  problems: string[]
+): SandboxCommand[] | undefined {
+  if (sandbox.commands !== undefined && sandbox.testCommand !== undefined) {
+    problems.push('Use sandbox.commands ou sandbox.testCommand, não os dois.');
+    return undefined;
+  }
+
+  if (sandbox.commands !== undefined) {
+    if (!Array.isArray(sandbox.commands) || sandbox.commands.length === 0) {
+      problems.push('sandbox.commands precisa ser uma lista não vazia.');
+      return undefined;
+    }
+    const comandos: SandboxCommand[] = [];
+    sandbox.commands.forEach((item, indice) => {
+      if (!isRecord(item)) {
+        problems.push(`sandbox.commands[${indice}] precisa ser um objeto.`);
+        return;
+      }
+      const nome = textoObrigatorio(item.name, `sandbox.commands[${indice}].name`, problems);
+      const comando = item.command;
+      if (
+        !Array.isArray(comando) ||
+        comando.length === 0 ||
+        !comando.every((parte) => typeof parte === 'string' && parte.trim() !== '')
+      ) {
+        problems.push(`sandbox.commands[${indice}].command precisa ser uma lista não vazia de textos.`);
+        return;
+      }
+      const timeout = item.timeoutMs;
+      if (timeout !== undefined && (!Number.isInteger(timeout) || (timeout as number) < 1)) {
+        problems.push(`sandbox.commands[${indice}].timeoutMs precisa ser um inteiro positivo.`);
+        return;
+      }
+      comandos.push({
+        name: nome as string,
+        command: comando as string[],
+        ...(typeof timeout === 'number' ? { timeoutMs: timeout } : {}),
+      });
+    });
+    return comandos;
+  }
+
+  if (
+    Array.isArray(sandbox.testCommand) &&
+    sandbox.testCommand.length > 0 &&
+    sandbox.testCommand.every((item) => typeof item === 'string' && item.trim() !== '')
+  ) {
+    return [{ name: 'testes', command: sandbox.testCommand as string[] }];
+  }
+
+  problems.push('sandbox.commands (ou sandbox.testCommand) precisa de ao menos um comando.');
+  return undefined;
+}
+
 export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
   if (!isRecord(raw)) {
     return { problems: ['A configuração deve ser um objeto JSON.'] };
@@ -145,16 +206,11 @@ export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
   }
 
   const sandbox = raw.sandbox;
+  let comandosDaSandbox: SandboxCommand[] | undefined;
   if (!isRecord(sandbox)) {
     problems.push('sandbox é obrigatório.');
   } else {
-    if (
-      !Array.isArray(sandbox.testCommand) ||
-      sandbox.testCommand.length === 0 ||
-      !sandbox.testCommand.every((item) => typeof item === 'string' && item.trim() !== '')
-    ) {
-      problems.push('sandbox.testCommand precisa ser uma lista não vazia de textos.');
-    }
+    comandosDaSandbox = parseComandosDaSandbox(sandbox, problems);
     if (sandbox.projectDir !== undefined && typeof sandbox.projectDir !== 'string') {
       problems.push('sandbox.projectDir precisa ser texto.');
     }
@@ -197,7 +253,7 @@ export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
         ...(typeof (sandbox as Record<string, unknown>).projectDir === 'string'
           ? { projectDir: String((sandbox as Record<string, unknown>).projectDir) }
           : {}),
-        testCommand: (sandbox as { testCommand: string[] }).testCommand,
+        commands: comandosDaSandbox as SandboxCommand[],
         ...(typeof (sandbox as Record<string, unknown>).timeoutMs === 'number'
           ? { timeoutMs: (sandbox as { timeoutMs: number }).timeoutMs }
           : {}),
@@ -321,7 +377,7 @@ async function main(): Promise<number> {
     const sandbox = new SandboxRunner(
       new DockerSandboxOps({ projectDir: resolve(config.sandbox.projectDir ?? '.') }),
       {
-        testCommand: config.sandbox.testCommand,
+        commands: config.sandbox.commands,
         timeoutMs: config.sandbox.timeoutMs,
       }
     );

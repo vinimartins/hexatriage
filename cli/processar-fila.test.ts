@@ -24,7 +24,7 @@ test('configuração válida usa modo planejar e limite 1 por padrão', () => {
   assert.equal(config.modo, 'planejar');
   assert.equal(config.limite, 1);
   assert.equal(config.repositorio.owner, 'dono');
-  assert.deepEqual(config.sandbox.testCommand, ['npm', 'test']);
+  assert.deepEqual(config.sandbox.commands, [{ name: 'testes', command: ['npm', 'test'] }]);
 });
 
 test('modo executar e limite explícitos são preservados', () => {
@@ -122,4 +122,54 @@ test('fonte MCP explícita mantém connector e mcp', () => {
 test('configuração antiga com connector e mcp no topo continua válida', () => {
   const { config } = parseFilaConfig(configValida());
   assert.equal(config?.tickets.tipo, 'mcp');
+});
+
+test('lista de verificações é aceita com tempo limite por comando', () => {
+  const { config, problems } = parseFilaConfig(
+    configValida({
+      sandbox: {
+        commands: [
+          { name: 'lint', command: ['npm', 'run', 'lint'] },
+          { name: 'testes', command: ['npm', 'test'], timeoutMs: 90000 },
+        ],
+        timeoutMs: 600000,
+      },
+    })
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(config?.sandbox.commands, [
+    { name: 'lint', command: ['npm', 'run', 'lint'] },
+    { name: 'testes', command: ['npm', 'test'], timeoutMs: 90000 },
+  ]);
+  assert.equal(config?.sandbox.timeoutMs, 600000);
+});
+
+test('commands e testCommand juntos são recusados', () => {
+  const { problems, config } = parseFilaConfig(
+    configValida({
+      sandbox: { commands: [{ name: 'testes', command: ['npm', 'test'] }], testCommand: ['npm', 'test'] },
+    })
+  );
+  assert.equal(config, undefined);
+  assert.match(problems.join('\n'), /não os dois/);
+});
+
+test('verificações malformadas são recusadas', () => {
+  const casos: Array<[unknown, RegExp]> = [
+    [[], /lista não vazia/],
+    [['npm test'], /precisa ser um objeto/],
+    [[{ name: '', command: ['npm'] }], /name é obrigatório/],
+    [[{ name: 'lint', command: [] }], /command precisa ser uma lista/],
+    [[{ name: 'lint', command: ['npm', ' '] }], /command precisa ser uma lista/],
+    [[{ name: 'lint', command: ['npm'], timeoutMs: 0 }], /timeoutMs precisa ser um inteiro positivo/],
+  ];
+  for (const [commands, esperado] of casos) {
+    const { problems } = parseFilaConfig(configValida({ sandbox: { commands } }));
+    assert.match(problems.join('\n'), esperado);
+  }
+});
+
+test('sandbox sem nenhum comando é recusada', () => {
+  const { problems } = parseFilaConfig(configValida({ sandbox: {} }));
+  assert.match(problems.join('\n'), /ao menos um comando/);
 });
