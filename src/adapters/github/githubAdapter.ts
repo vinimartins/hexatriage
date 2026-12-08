@@ -31,6 +31,28 @@ function codificarCaminho(path: string): string {
   return path.split('/').map(encodeURIComponent).join('/');
 }
 
+const TAMANHO_MAXIMO_ARQUIVO = 1_000_000;
+
+/**
+ * Defesa em profundidade: o caminho chega da fila ou do patch, mas o adaptador
+ * não confia nisso. Sem `..`, sem barra inicial e sem segmento vazio o URL da
+ * API não pode ser normalizado para outro endpoint.
+ */
+export function caminhoDeRepositorioSeguro(path: string): boolean {
+  if (path.length === 0 || path.length > 1024) return false;
+  if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) return false;
+  return path.split('/').every((parte) => parte.length > 0 && parte !== '.' && parte !== '..');
+}
+
+/** Ref válida pela regra do Git: sem espaços, `..`, `~^:?*[\\`, barra dupla ou sufixo `.lock`. */
+export function refSegura(ref: string): boolean {
+  if (ref.length === 0 || ref.length > 255) return false;
+  if (/[\s~^:?*[\\]/.test(ref)) return false;
+  if (ref.includes('..') || ref.includes('//')) return false;
+  if (ref.startsWith('/') || ref.endsWith('/') || ref.startsWith('.') || ref.endsWith('.')) return false;
+  return !ref.endsWith('.lock');
+}
+
 export class GitHubAdapter implements RepositoryPort, PullRequestPort {
   private readonly base: string;
   private readonly fetchImpl: FetchLike;
@@ -59,21 +81,33 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
   }
 
   async readFile(path: string): Promise<string> {
+    if (!caminhoDeRepositorioSeguro(path)) throw new Error('Caminho de repositório inseguro recusado.');
     const dados = await this.requisitar<{ content: string; encoding: string }>(
       'GET',
       `/contents/${codificarCaminho(path)}?ref=${encodeURIComponent(this.defaultRef)}`
     );
     if (dados.encoding !== 'base64') throw new Error('Codificação de arquivo não suportada.');
-    return Buffer.from(dados.content, 'base64').toString('utf8');
+    const bytes = Buffer.from(dados.content, 'base64');
+    if (bytes.length > TAMANHO_MAXIMO_ARQUIVO) {
+      throw new Error('Arquivo do repositório excede o limite de 1 MB.');
+    }
+    return bytes.toString('utf8');
   }
 
   async createBranch(name: string, baseRef: string): Promise<void> {
+    if (!refSegura(name) || !refSegura(baseRef)) throw new Error('Nome de referência inseguro recusado.');
     const base = await this.requisitar<{ object: { sha: string } }>('GET', `/git/ref/heads/${codificarCaminho(baseRef)}`);
     await this.requisitar('POST', '/git/refs', { ref: `refs/heads/${name}`, sha: base.object.sha });
   }
 
   async commitFiles(branch: string, files: FileChange[], message: string): Promise<void> {
     if (files.length === 0) throw new Error('Commit sem arquivos.');
+    if (!refSegura(branch)) throw new Error('Nome de referência inseguro recusado.');
+    for (const arquivo of files) {
+      if (!caminhoDeRepositorioSeguro(arquivo.path)) {
+        throw new Error(`Caminho inseguro recusado no commit: ${arquivo.path}`);
+      }
+    }
     const ref = await this.requisitar<{ object: { sha: string } }>('GET', `/git/ref/heads/${codificarCaminho(branch)}`);
     const commitAtual = await this.requisitar<{ tree: { sha: string } }>('GET', `/git/commits/${ref.object.sha}`);
 
@@ -102,6 +136,9 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
 
   async openPullRequest(draft: PullRequestDraft): Promise<{ url: string }> {
     if (draft.draft !== true) throw new Error('Somente rascunho de PR é permitido.');
+    if (!refSegura(draft.branch) || !refSegura(draft.baseRef)) {
+      throw new Error('Referência insegura recusada antes de abrir o PR.');
+    }
     const pr = await this.requisitar<{ html_url: string; draft: boolean }>('POST', '/pulls', {
       title: draft.title,
       head: draft.branch,

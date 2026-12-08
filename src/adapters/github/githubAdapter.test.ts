@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GitHubAdapter, GitHubError, FetchLike } from './githubAdapter';
+import { GitHubAdapter, GitHubError, FetchLike, caminhoDeRepositorioSeguro, refSegura } from './githubAdapter';
 
 const TOKEN = 'teste-'.repeat(5);
 
@@ -112,4 +112,55 @@ test('nenhuma rota de merge é chamada pelo adaptador', async () => {
   await a.createBranch('b', 'main');
   await a.openPullRequest({ branch: 'b', baseRef: 'main', title: 't', body: 'b', draft: true });
   assert.ok(chamadas.every((c) => !/merge/i.test(c.url) && c.metodo !== 'PUT'));
+});
+
+test('readFile recusa traversal antes de qualquer chamada de rede', async () => {
+  const { fetch, chamadas } = dublê({});
+  for (const path of ['../../user/repos', '/etc/passwd', 'src/../segredo.ts', 'src//a.ts', 'C:/x']) {
+    await assert.rejects(adaptador(fetch).readFile(path), /inseguro/);
+  }
+  assert.equal(chamadas.length, 0);
+});
+
+test('readFile recusa arquivo acima de 1 MB', async () => {
+  const grande = Buffer.alloc(1_000_001, 'a').toString('base64');
+  const { fetch } = dublê({
+    'GET /contents/src/grande.bin': { body: { encoding: 'base64', content: grande } },
+  });
+  await assert.rejects(adaptador(fetch).readFile('src/grande.bin'), /1 MB/);
+});
+
+test('commitFiles valida caminhos e branch antes de qualquer chamada', async () => {
+  const { fetch, chamadas } = dublê({});
+  await assert.rejects(
+    adaptador(fetch).commitFiles('b', [{ path: '../fora.ts', content: 'x' }], 'msg'),
+    /inseguro/
+  );
+  await assert.rejects(
+    adaptador(fetch).commitFiles('b..x', [{ path: 'src/a.ts', content: 'x' }], 'msg'),
+    /referência insegur/i
+  );
+  assert.equal(chamadas.length, 0);
+});
+
+test('createBranch e openPullRequest recusam referência inválida sem rede', async () => {
+  const { fetch, chamadas } = dublê({});
+  await assert.rejects(adaptador(fetch).createBranch('feat~1', 'main'), /referência insegur/i);
+  await assert.rejects(
+    adaptador(fetch).openPullRequest({ branch: 'feat..x', baseRef: 'main', title: 't', body: 'b', draft: true }),
+    /Referência insegura/
+  );
+  assert.equal(chamadas.length, 0);
+});
+
+test('helpers de caminho e ref recusam as formas perigosas', () => {
+  assert.equal(caminhoDeRepositorioSeguro('src/a.ts'), true);
+  assert.equal(caminhoDeRepositorioSeguro('src/../a.ts'), false);
+  assert.equal(caminhoDeRepositorioSeguro('src//a.ts'), false);
+  assert.equal(caminhoDeRepositorioSeguro('/a.ts'), false);
+  assert.equal(refSegura('hexatriage/ch-1'), true);
+  assert.equal(refSegura('feat~1'), false);
+  assert.equal(refSegura('a..b'), false);
+  assert.equal(refSegura('a.lock'), false);
+  assert.equal(refSegura('/a'), false);
 });
