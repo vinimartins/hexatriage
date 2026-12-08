@@ -1,8 +1,16 @@
 import { timingSafeEqual } from 'node:crypto';
-import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
+import {
+  createServer,
+  IncomingHttpHeaders,
+  IncomingMessage,
+  Server,
+  ServerResponse,
+} from 'node:http';
+import { isIP } from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { IncidentStore } from './incidentStore';
+import { logEvent, WebhookMetrics } from './observability';
 import {
   constantTimeEqual,
   readCookie,
@@ -26,6 +34,13 @@ export interface SentryWebhookServerOptions {
   webRoot?: string;
   /** Limita falhas de autenticação (login) e de assinatura (webhook) por IP de origem. */
   failureLimiter?: FailureRateLimiter;
+  /**
+   * IPs de proxies reversos confiáveis. Só quando o socket pertence a um deles o
+   * cabeçalho `X-Forwarded-For` é aceito como origem real do cliente.
+   */
+  trustedProxies?: readonly string[];
+  /** Contadores de observabilidade; injetável para testes. */
+  metrics?: WebhookMetrics;
 }
 
 /** Padrão: 10 falhas por IP a cada 15 minutos. */
@@ -33,8 +48,46 @@ export function createDefaultFailureLimiter(): FailureRateLimiter {
   return new FailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60_000 });
 }
 
-function clientKey(request: IncomingMessage): string {
-  return request.socket.remoteAddress ?? 'desconhecido';
+export interface ClientKeyRequest {
+  socket: { remoteAddress?: string };
+  headers: IncomingHttpHeaders;
+}
+
+function normalizarIp(valor: string): string {
+  const limpo = valor.trim();
+  return limpo.startsWith('::ffff:') && isIP(limpo.slice(7)) === 4 ? limpo.slice(7) : limpo;
+}
+
+/**
+ * Resolve a chave do limitador. Sem proxy confiável, usa o endereço do socket.
+ * Com proxy confiável, usa o primeiro IP válido de `X-Forwarded-For`, que deve
+ * ser sobrescrito pelo proxy (nunca confie no cabeçalho vindo do cliente).
+ */
+export function resolveClientKey(
+  request: ClientKeyRequest,
+  trustedProxies: readonly string[] = []
+): string {
+  const socketIp = normalizarIp(request.socket.remoteAddress ?? 'desconhecido');
+  const proxies = trustedProxies.map(normalizarIp);
+  if (!proxies.includes(socketIp)) return socketIp;
+
+  const cabecalho = request.headers['x-forwarded-for'];
+  const bruto = Array.isArray(cabecalho) ? cabecalho[0] : cabecalho;
+  if (!bruto) return socketIp;
+
+  const primeiro = bruto.split(',')[0];
+  if (!primeiro) return socketIp;
+  const candidato = normalizarIp(primeiro);
+  return isIP(candidato) === 0 ? socketIp : candidato;
+}
+
+export function validarProxiesConfiaveis(trustedProxies: readonly string[]): string[] {
+  const normalizados = trustedProxies.map(normalizarIp);
+  const invalidos = normalizados.filter((valor) => isIP(valor) === 0);
+  if (invalidos.length > 0) {
+    throw new Error('trustedProxies contém endereço IP inválido.');
+  }
+  return normalizados;
 }
 
 function respondRateLimited(response: ServerResponse, retryAfterSeconds: number): void {
@@ -133,6 +186,8 @@ export function createSentryWebhookServer({
   maxBodyBytes = 1_048_576,
   webRoot,
   failureLimiter = createDefaultFailureLimiter(),
+  trustedProxies = [],
+  metrics = new WebhookMetrics(),
 }: SentryWebhookServerOptions): Server {
   if (!clientSecret.trim()) throw new Error('SENTRY_CLIENT_SECRET é obrigatório.');
   if (adminToken.trim().length < 32) {
@@ -141,6 +196,8 @@ export function createSentryWebhookServer({
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1) {
     throw new Error('maxBodyBytes precisa ser um inteiro positivo.');
   }
+  const proxies = validarProxiesConfiaveis(trustedProxies);
+  const clientKey = (request: IncomingMessage): string => resolveClientKey(request, proxies);
 
   const server = createServer(async (request, response) => {
     const requestPath = getRequestPath(request);
@@ -175,9 +232,11 @@ export function createSentryWebhookServer({
             : '';
         if (!constantTimeEqual(token, adminToken)) {
           failureLimiter.recordFailure(clientKey(request));
+          logEvent('warn', 'login_denied', { route: 'login' });
           respond(response, 401, { error: 'Token de acesso inválido.' });
           return;
         }
+        logEvent('info', 'login_succeeded', { route: 'login' });
         const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
         const value = await signSession(adminToken, expiresAt);
         respond(
@@ -215,7 +274,7 @@ export function createSentryWebhookServer({
       }
       return;
     }
-    if (requestPath?.startsWith('/api/incidents')) {
+    if (requestPath?.startsWith('/api/incidents') || requestPath === '/api/metrics') {
       const authorization = request.headers.authorization;
       const suppliedToken =
         typeof authorization === 'string' && authorization.startsWith('Bearer ')
@@ -260,6 +319,10 @@ export function createSentryWebhookServer({
       } catch {
         respond(response, 503, { error: 'Não foi possível ler o incidente local.' });
       }
+      return;
+    }
+    if (requestPath === '/api/metrics' && request.method === 'GET') {
+      respond(response, 200, { metrics: metrics.snapshot() });
       return;
     }
     if (requestPath?.startsWith('/api/')) {
@@ -344,9 +407,14 @@ export function createSentryWebhookServer({
       return;
     }
 
+    const startedAt = Date.now();
+    metrics.recordReceived();
+
     const webhookLimit = failureLimiter.status(clientKey(request));
     if (webhookLimit.limited) {
       request.resume();
+      metrics.recordOutcome('rate_limited', Date.now() - startedAt);
+      logEvent('warn', 'webhook_rate_limited', { route: 'webhook' });
       respondRateLimited(response, webhookLimit.retryAfterSeconds);
       return;
     }
@@ -364,6 +432,9 @@ export function createSentryWebhookServer({
         resource
       );
       const result = await store.accept(incident);
+      const desfecho = result.stored ? 'accepted' : 'duplicate';
+      metrics.recordOutcome(desfecho, Date.now() - startedAt);
+      logEvent('info', 'webhook_processed', { route: 'webhook', outcome: desfecho });
       respond(response, result.stored ? 202 : 200, {
         accepted: true,
         duplicate: !result.stored,
@@ -376,9 +447,16 @@ export function createSentryWebhookServer({
         if (error.statusCode === 401) {
           failureLimiter.recordFailure(clientKey(request));
         }
+        metrics.recordOutcome(error.statusCode === 401 ? 'rejected' : 'error', Date.now() - startedAt);
+        logEvent(error.statusCode === 401 ? 'warn' : 'info', 'webhook_rejected', {
+          route: 'webhook',
+          status: error.statusCode,
+        });
         respond(response, error.statusCode, { error: error.message });
         return;
       }
+      metrics.recordOutcome('error', Date.now() - startedAt);
+      logEvent('error', 'webhook_failed', { route: 'webhook', status: 500 });
       respond(response, 500, { error: 'Incidente verificado, mas não foi possível persistir.' });
     }
   });

@@ -80,3 +80,35 @@ test('webhook com assinatura inválida é bloqueado depois de falhas repetidas',
     await stop(server, directory);
   }
 });
+
+test('métricas exigem autenticação e contam os desfechos do webhook', async () => {
+  const { server, base, directory } = await startServer(5);
+  const hook = `${base}/webhooks/sentry`;
+  try {
+    assert.equal((await fetch(`${base}/api/metrics`)).status, 401);
+
+    const rejeitado = await fetch(hook, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sentry-hook-resource': 'event_alert',
+        'sentry-hook-signature': 'deadbeef',
+      },
+      body: '{}',
+    });
+    assert.equal(rejeitado.status, 401);
+
+    const resposta = await fetch(`${base}/api/metrics`, {
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+    });
+    assert.equal(resposta.status, 200);
+    const corpo = (await resposta.json()) as {
+      metrics: { received: number; rejected: number; accepted: number };
+    };
+    assert.equal(corpo.metrics.received, 1);
+    assert.equal(corpo.metrics.rejected, 1);
+    assert.equal(corpo.metrics.accepted, 0);
+  } finally {
+    await stop(server, directory);
+  }
+});

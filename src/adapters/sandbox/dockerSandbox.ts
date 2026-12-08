@@ -13,7 +13,10 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve, sep, basename } from 'node:path';
 import { caminhoSeguro, SandboxOps } from './sandboxRunner';
 
-export const IMAGEM_PADRAO = 'node:22-bookworm-slim';
+// Imagem fixada por digest (node:22-bookworm-slim em 2026-12-07). Trocar exige
+// revisão explícita: uma tag móvel permitiria que o conteúdo da imagem mudasse sozinho.
+export const IMAGEM_PADRAO =
+  'node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
 const SAIDA_MAXIMA = 200_000;
 
 export interface DockerRunResult {
@@ -138,12 +141,15 @@ export class DockerSandboxOps implements SandboxOps {
       nome,
       '--network',
       'none',
+      '--read-only',
       '--cap-drop',
       'ALL',
       '--security-opt',
       'no-new-privileges',
       '--memory',
       '1g',
+      '--cpus',
+      '1',
       '--pids-limit',
       '256',
       '--user',
