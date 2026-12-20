@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HexaTriage — demo pública sintética</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0b1020;color:#eef2ff}main{max-width:880px;margin:auto;padding:32px 20px}section{background:#151b33;border:1px solid #2a3560;border-radius:16px;padding:20px;margin:16px 0}button{background:#7c5cff;color:white;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}code,pre{background:#0b1020;border-radius:8px}pre{padding:14px;overflow:auto}.badge{display:inline-block;background:#22305e;padding:4px 10px;border-radius:999px;margin:2px}</style></head>
+<body><main>
+<h1>HexaTriage — demo pública sintética</h1>
+<p>Sem chave, sem repositório real e sem dados de cliente. Esta página demonstra o fluxo já existente no projeto: chamado → diagnóstico → patch → sandbox → <strong>PR em rascunho</strong>, com revisão humana obrigatória e auto-merge desligado.</p>
+<section><h2>Caso sintético SIM-1</h2><p><strong>Chamado:</strong> total do relatório aparece em dobro.</p>
+<p><span class="badge">diagnóstico heurístico</span><span class="badge">blast radius limitado</span><span class="badge">sandbox</span><span class="badge">draft=true</span></p>
+<button id="run">Simular triagem</button><pre id="out" aria-live="polite">Clique para ver o rascunho que seria aberto.</pre></section>
+<section><h2>Rodar de verdade (5 min)</h2><pre>git clone https://github.com/vinimartins/hexatriage.git
+cd hexatriage
+npm ci
+npm run simular
+npm run verify</pre>
+<p>Para a inbox Sentry self-hosted e o pipeline real, siga o README e <code>docs/mvp-publico.md</code>. Piloto: 1 repositório, PR sempre em rascunho, humano aprova.</p></section>
+<section><h2>Gates honestos</h2><ul><li>G0 parcial</li><li>G1 não atingido — faltam 30 chamados reais anonimizados</li><li>G2 sintético 7/10</li><li>G3–G5 não iniciados</li></ul></section>
+</main><script>
+document.getElementById('run').onclick=()=>{document.getElementById('out').textContent=`Resultado: pr_opened (simulação)\nBranch: hexatriage/sim-1 → main\nTítulo: fix: Total do relatório aparece em dobro\nCausa raiz: com incluirResumo ativo, os itens são adicionados duas vezes à soma.\nBlast radius: src/relatorio/totais.ts\nSandbox: testes do projeto passaram (simulação)\nChecklist: causa explica o chamado; patch no blast radius; testes cobrem regressão; sem segredo no diff.\nAuto-merge desativado: o HexaTriage nunca mescla.`};
+</script></body></html>

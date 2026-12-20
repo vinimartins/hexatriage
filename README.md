@@ -8,6 +8,10 @@ O código está sob Apache-2.0. Nenhum modelo é chamado pelo serviço e nenhum 
 
 Há adaptadores prontos, ligados só pela CLI (não pelo Worker): modelos (Anthropic, OpenAI, DeepSeek e Ollama, todos por BYOK ou local), cofre de chaves cifradas (D1), sandbox Docker endurecida e o fluxo de triagem com rascunho de PR. `npm run processar-fila -- <config.json>` executa esse fluxo com conector MCP, spool da inbox Sentry, repositório e modelo reais; `npm run simular` roda o mesmo fluxo com adapters falsos. Ver `docs/status-do-plano.md` para o que falta antes de uso real.
 
+## MVP público: demo sintética, instalação e piloto
+
+Demo sem chave e sem dados reais em [`public/demo.html`](public/demo.html) (publicada em `/demo.html` junto do build), instalação em 5 minutos, piloto controlado com PR sempre em rascunho e gates honestos em [`docs/mvp-publico.md`](docs/mvp-publico.md). Para ver o fluxo com adapters falsos: `npm run simular`.
+
 ## Funcionalidades disponíveis
 
 - `check`: verifica padrões heurísticos de fronteiras e duplicação em arquivos TypeScript/JavaScript.
