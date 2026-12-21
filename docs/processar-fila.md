@@ -127,3 +127,26 @@ Nenhuma chave é lida do arquivo de configuração nem impressa em log.
   próxima chamada falha e o item da fila vira `erro`, sem interromper os demais.
 - Resultados da fila são gravados em `fila.resultados`, um por linha, no formato
   `{ "ticketId", "status", "detalhe" }`, com status `planejado`, `pr_aberto`, `escalado` ou `erro`.
+
+### Snapshot e evidências (P0)
+O runtime resolve a referência remota para um SHA imutável antes da leitura. A
+sandbox materializa apenas blobs regulares do commit a partir dos objetos Git
+locais em `sandbox.projectDir` (clone autorizado, commit disponível). Não usa o
+working tree, arquivos não rastreados ou hooks de checkout. Entradas proibidas,
+symlinks, submódulos e snapshots acima do limite são recusados. Arquivos candidatos
+devem corresponder byte a byte ao contexto lido; patch aplicado e hash canônico
+SHA-256 são conferidos antes e depois das verificações. O workspace fixado é
+montado somente leitura, com /tmp separado; dependências e comandos que escrevem
+no projeto precisam de uma imagem/estratégia aprovada — não se copia node_modules
+do working tree. Sem snapshot consistente, não há publicação.
+
+O rascunho e o JSONL registram SHA, hash do patch, código de saída, duração e
+hash da saída capturada (limitada pelo adapter Docker), sem publicar a saída
+bruta. A branch contém identidade derivada de base e patch; uma repetição só
+reutiliza commit com árvore/pai exatos e PR aberto em rascunho correspondente.
+Base ou branch divergente recusa publicação; sem force. GitHub não oferece
+transação atômica entre refs e criação de PR; rechecagens minimizam a janela,
+e qualquer divergência reportada exige revisão humana, nunca merge. Uma falha
+parcial pode deixar uma branch/objetos não publicados ou draft para revisão;
+a retomada deve usar o mesmo snapshot/patch e não sobrescrever trabalho alheio.
+Revisão externa independente permanece obrigatória para o piloto real.

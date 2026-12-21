@@ -8,11 +8,13 @@
 // - a primeira verificação que falha interrompe as seguintes: lint quebrado não
 //   esconde teste quebrado nem gasta tempo com o resto.
 
-import type { FileChange, SandboxPort } from '../../core/ports/triagePorts';
+import { patchIdentity, sha256 } from '../../core/domain/patchIdentity';
+import type { SnapshotBinding, VerificationEvidence, FileChange, SandboxPort } from '../../core/ports/triagePorts';
 
 export interface SandboxOps {
   /** Cria uma cópia descartável do projeto e devolve o diretório. Nunca o repositório original. */
-  prepareWorkspace(): Promise<string>;
+  prepareWorkspace(baseSha?: string): Promise<string>;
+  readFile?(dir: string, path: string): Promise<string>;
   writeFile(dir: string, path: string, content: string): Promise<void>;
   runTests(dir: string, command: string[], timeoutMs: number): Promise<{ exitCode: number; output: string; timedOut?: boolean }>;
   removeWorkspace(dir: string): Promise<void>;
@@ -40,7 +42,7 @@ const SAIDA_PADRAO = 1500;
 const MAXIMO_DE_COMANDOS = 10;
 
 export function caminhoSeguro(path: string): boolean {
-  return !path.startsWith('/') && !/^[a-zA-Z]:/.test(path) && !path.split('/').includes('..') && path.length > 0;
+  return Boolean(path.length && !/[\\:\x00-\x1f\x7f]/.test(path) && path.split('/').every(p => p && p !== '.' && p !== '..' && p.toLowerCase() !== '.git'));
 }
 
 /** Resolve `commands`/`testCommand` numa lista validada de verificações. */
@@ -81,43 +83,57 @@ export class SandboxRunner implements SandboxPort {
     this.comandos = comandosDeVerificacao(options);
   }
 
-  async verify(patch: FileChange[]): Promise<{ passed: boolean; summary: string }> {
+  async verify(patch: FileChange[], binding?: SnapshotBinding): Promise<{ passed: boolean; summary: string; evidence?: VerificationEvidence }> {
     for (const arquivo of patch) {
       if (!caminhoSeguro(arquivo.path)) throw new Error('Caminho inseguro recusado antes da escrita.');
     }
 
-    const dir = await this.ops.prepareWorkspace();
+    if (binding && (patchIdentity(patch) !== binding.patchSha256 || !this.ops.readFile)) throw new Error('Identidade do patch inválida.');
+    const dir = await this.ops.prepareWorkspace(binding?.baseSha);
+    const checks: VerificationEvidence['checks'] = [];
     try {
+      if (binding) for (const file of binding.candidates) {
+        if (await this.ops.readFile!(dir,file.path) !== file.content) throw new Error('Contexto não corresponde ao snapshot.');
+      }
       for (const arquivo of patch) {
         await this.ops.writeFile(dir, arquivo.path, arquivo.content);
+      }
+      if (binding) for (const file of patch) {
+        if (await this.ops.readFile!(dir,file.path) !== file.content) throw new Error('Patch aplicado diverge da identidade.');
       }
       const limite = this.options.maxOutputChars ?? SAIDA_PADRAO;
       const executadas: string[] = [];
       for (const comando of this.comandos) {
+        const inicio = Date.now();
         const resultado = await this.ops.runTests(
           dir,
           comando.command,
           comando.timeoutMs ?? this.options.timeoutMs ?? TIMEOUT_PADRAO_MS
         );
+        checks.push({name:comando.name,exitCode:resultado.exitCode,durationMs:Date.now()-inicio,outputSha256:sha256(resultado.output),timedOut:Boolean(resultado.timedOut)});
         if (resultado.timedOut) {
           return {
             passed: false,
             summary: `Verificação ${comando.name} excedeu o tempo limite.${
-              resultado.output ? `\n${trechoLimitado(resultado.output, limite)}` : ''
+              !binding && resultado.output ? `\n${trechoLimitado(resultado.output, limite)}` : ''
             }`,
           };
         }
         if (resultado.exitCode !== 0) {
           return {
             passed: false,
-            summary: `Verificação ${comando.name} falhou (código ${resultado.exitCode}).\n${trechoLimitado(resultado.output, limite)}`,
+            summary: `Verificação ${comando.name} falhou (código ${resultado.exitCode}).${binding ? "" : "\n" + trechoLimitado(resultado.output, limite)}`,
           };
         }
         executadas.push(comando.name);
       }
+      if (binding) for (const file of patch) {
+        if (await this.ops.readFile!(dir,file.path) !== file.content) throw new Error('Patch mudou durante a verificação.');
+      }
       return {
         passed: true,
         summary: `Verificações passaram: ${executadas.join(', ')}.`,
+        ...(binding ? { evidence: { baseSha: binding.baseSha, patchSha256: binding.patchSha256, checks } } : {}),
       };
     } finally {
       await this.ops.removeWorkspace(dir);
