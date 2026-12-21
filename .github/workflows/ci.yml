@@ -1,5 +1,4 @@
-# CI: roda testes, checagem de tipos e build em cada PR e em pushes para main.
-# Não usa segredos, não faz deploy e não faz merge.
+# CI somente leitura: nunca usa secrets, publica deploy ou faz merge.
 name: CI
 
 on:
@@ -26,7 +25,74 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Preparar evidências
+        run: |
+          mkdir -p "$RUNNER_TEMP/hexa-verify"
+          git rev-parse HEAD > "$RUNNER_TEMP/hexa-verify/sha.txt"
+          node --version > "$RUNNER_TEMP/hexa-verify/node.txt"
+          sha256sum package-lock.json > "$RUNNER_TEMP/hexa-verify/lock.sha256"
+      - name: Instalar dependências
+        id: install
+        run: npm ci
+      - name: Verify
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: |
+          code=0
+          npm run verify || code=$?
+          printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-verify/verify.exit"
+          exit "$code"
+      - name: Simulação sintética
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: |
+          code=0
+          npm run simular || code=$?
+          printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-verify/simular.exit"
+          exit "$code"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-evidence
+          path: ${{ runner.temp }}/hexa-verify/
+          if-no-files-found: error
+          retention-days: 30
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Preparar evidências
+        run: |
+          mkdir -p "$RUNNER_TEMP/hexa-smoke"
+          git rev-parse HEAD > "$RUNNER_TEMP/hexa-smoke/sha.txt"
+          node --version > "$RUNNER_TEMP/hexa-smoke/node.txt"
+          sha256sum package-lock.json > "$RUNNER_TEMP/hexa-smoke/lock.sha256"
       - run: npm ci
-      - run: npm run verify
+      - name: Docker e imagem fixada (obrigatórios)
+        run: |
+          docker info > /dev/null
+          image="$(node --import tsx --input-type=module -e 'import { IMAGEM_PADRAO } from "./src/adapters/sandbox/dockerSandbox.ts"; console.log(IMAGEM_PADRAO)')"
+          docker pull "$image"
+          docker image inspect "$image" > /dev/null
+          printf '%s\n' "$image" > "$RUNNER_TEMP/hexa-smoke/image.txt"
+      - name: Smoke Docker real (falha se ausente)
         env:
           HEXATRIAGE_SMOKE_DOCKER: '1'
+        run: |
+          code=0
+          node --import tsx --test --test-name-pattern='^smoke real:' src/adapters/sandbox/dockerSandbox.test.ts || code=$?
+          printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-smoke/smoke.exit"
+          exit "$code"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-evidence
+          path: ${{ runner.temp }}/hexa-smoke/
+          if-no-files-found: error
+          retention-days: 30
