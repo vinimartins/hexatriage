@@ -1,87 +1,101 @@
-// Avalia o diagnóstico com um modelo real, usando o conjunto de casos sintéticos (Gate 2).
-// Uso:
-//   npm run avaliar -- --validar                 valida o conjunto, sem chamar modelo algum
-//   HEXATRIAGE_PROVIDER=... HEXATRIAGE_MODEL=... npm run avaliar -- [--limite=N] [--saida=arquivo.json]
-// Configuração do provedor e chaves: ver docs/modelos.md. Nenhuma chave é impressa.
-
+// Benchmark exclusivamente sintético. Nunca considera validação estrutural ou proxy como G2 real.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import {
-  EvalCase,
-  pontuarCaso,
-  resultadoComErro,
-  resumirAvaliacao,
-  ResultadoCaso,
-  validarCaso,
+  type EvalCase, validarConjunto, parseLimite, pontuarRanking, resultadoComErro,
+  resumirAvaliacao, RUBRICA_SINTETICA, LIMIAR_SINTETICO,
 } from '../src/core/domain/diagnosisScoring';
-import { createDiagnosisModel, selectionFromEnv } from '../src/adapters/llm/modelFactory';
-
-const LIMITE_APROVACAO = 0.6;
-const CONJUNTO_PADRAO = resolve(process.cwd(), 'evals/casos-sinteticos.json');
+import { createCompletionModel, selectionFromEnv } from '../src/adapters/llm/modelFactory';
+import { limitsFromEnv, estimarCustoUsd } from '../src/adapters/llm/limits';
+import { ModelBudget, type TokenUsage } from '../src/adapters/llm/budget';
+import { RANKING_PROMPT, promptRanking, parseRanking } from './eval-ranking';
+import { redactSensitiveData } from '../src/oss/piiRedactor';
 
 function argumento(nome: string): string | undefined {
-  const prefixo = `--${nome}=`;
-  return process.argv.find((a) => a.startsWith(prefixo))?.slice(prefixo.length);
+  return process.argv.find(a => a.startsWith(`--${nome}=`))?.slice(nome.length + 3);
 }
-
-function carregarCasos(caminho: string): EvalCase[] {
-  const dados = JSON.parse(readFileSync(caminho, 'utf8')) as { casos: EvalCase[] };
-  return dados.casos;
+function hash(text: string | Buffer): string {
+  return createHash('sha256').update(text).digest('hex');
 }
-
+function gitIdentity() {
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (resolve(git('rev-parse', '--show-toplevel')) !== resolve(process.cwd())) return { sha: null, dirty: null };
+    return { sha: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')) };
+  } catch { return { sha: null, dirty: null }; }
+}
+function safeLabel(raw: string): string {
+  return redactSensitiveData(raw).redactedText.replace(/[\r\n\u0000-\u001f]/g, '').slice(0, 200);
+}
 async function main(): Promise<void> {
-  const casos = carregarCasos(argumento('conjunto') ?? CONJUNTO_PADRAO);
-  const problemas = casos.flatMap(validarCaso);
-  if (problemas.length > 0) {
-    console.error('Conjunto inválido:\n- ' + problemas.join('\n- '));
-    process.exitCode = 1;
-    return;
-  }
-
+  const raw = readFileSync(argumento('conjunto') ?? resolve('evals/casos-sinteticos.json'));
+  const dataset = JSON.parse(raw.toString('utf8')) as { versao?: unknown; casos?: unknown };
+  const problemas = validarConjunto(dataset?.casos);
+  if (problemas.length) throw new Error('Conjunto inválido: ' + problemas.join('; '));
+  const casos = dataset.casos as EvalCase[];
+  const limite = parseLimite(argumento('limite'), casos.length);
   if (process.argv.includes('--validar')) {
-    console.log(`Conjunto válido: ${casos.length} casos sintéticos, sem chamadas ao modelo.`);
+    console.log(`VALIDAÇÃO ESTRUTURAL: ${casos.length} casos válidos; SHA256=${hash(raw)}; zero chamadas, sem benchmark.`);
     return;
   }
-
-  const limite = Number(argumento('limite') ?? casos.length);
-  const selecionados = casos.slice(0, Math.max(1, Math.min(limite, casos.length)));
+  // Por padrão somente o dataset sintético versionado pode sair para um provedor.
+  if (hash(raw) !== hash(readFileSync(resolve('evals/casos-sinteticos.json')))) throw new Error('Benchmark restrito ao conjunto sintético versionado.');
   const selecao = selectionFromEnv(process.env);
-  const modelo = createDiagnosisModel(selecao, { env: process.env });
-
-  const resultados: ResultadoCaso[] = [];
-  const detalhes: Array<Record<string, unknown>> = [];
-  for (const caso of selecionados) {
+  const limits = limitsFromEnv(process.env);
+  const timeoutMs = limits.timeoutMs ?? (selecao.provider === 'ollama' || selecao.provider === 'deepseek' ? 120_000 : 60_000);
+  const maxOutputTokens = limits.maxOutputTokens ?? 1024;
+  const budget = new ModelBudget(limits);
+  let usage: TokenUsage | null = null;
+  const getUsage = (): TokenUsage | null => usage;
+  const modelo = createCompletionModel(selecao, { env: process.env, budget, limit: { timeoutMs, maxOutputTokens }, onUsage: u => { usage = u; } });
+  const startedAt = new Date().toISOString();
+  const identidade = gitIdentity();
+  const detalhes = [];
+  for (const caso of casos.slice(0, limite)) {
+    const inicio = performance.now();
+    usage = null;
+    let resultado;
+    let respostaComPII: boolean | null = null;
     try {
-      const diagnostico = await modelo.diagnose(caso.chamado, caso.arquivos);
-      const r = pontuarCaso(caso, diagnostico);
-      resultados.push(r);
-      detalhes.push({ ...r, rootCause: diagnostico.rootCause, blastRadiusFiles: diagnostico.blastRadiusFiles });
-    } catch (error) {
-      const mensagem = error instanceof Error ? error.message : String(error);
-      resultados.push(resultadoComErro(caso, mensagem));
-      detalhes.push({ id: caso.id, passou: false, erro: mensagem });
+      const resposta = await modelo.complete(RANKING_PROMPT, promptRanking(caso));
+      respostaComPII = redactSensitiveData(resposta).totalMatches > 0;
+      resultado = respostaComPII
+        ? { ...resultadoComErro(caso, 'resposta_com_dado_sensivel'), rank: null }
+        : pontuarRanking(caso, parseRanking(resposta, caso.arquivos.map(f => f.path)));
+    } catch {
+      // Nunca registrar mensagem arbitrária do provedor, prompt, resposta ou segredo.
+      resultado = { ...resultadoComErro(caso, 'falha_de_provedor_ou_formato'), rank: null };
     }
-    const ultimo = resultados[resultados.length - 1];
-    console.log(`${ultimo.passou ? 'OK  ' : 'FALHA'} ${caso.id}${ultimo.erro ? ` (${ultimo.erro})` : ''}`);
+    const observed = getUsage();
+    const consumo = observed && (observed.inputTokens + observed.outputTokens > 0) ? observed : null;
+    const custoUsd = consumo && limits.priceInputPerMTok !== undefined && limits.priceOutputPerMTok !== undefined ? estimarCustoUsd(consumo, limits) ?? null : null;
+    detalhes.push({ ...resultado, latenciaMs: Math.round(performance.now() - inicio), uso: consumo, custoUsd, respostaComPII });
+    console.log(`${resultado.passou ? 'OK' : 'FALHA'} ${safeLabel(caso.id)}`);
   }
-
-  const resumo = resumirAvaliacao(resultados);
-  const aprovado = resumo.taxa >= LIMITE_APROVACAO;
-  console.log(
-    `\nProvedor: ${selecao.provider} / ${selecao.model}\n` +
-      `Acertos: ${resumo.aprovados}/${resumo.total} (${(resumo.taxa * 100).toFixed(0)}%). ` +
-      `Gate 2 exige 60%: ${aprovado ? 'ATINGIDO' : 'NÃO ATINGIDO'}.`
-  );
-
+  const resumo = resumirAvaliacao(detalhes);
+  const completo = limite === casos.length;
+  const aprovado = completo && resumo.taxa >= LIMIAR_SINTETICO && detalhes.every(d => d.respostaComPII !== true && !d.erro);
+  const relatorio = {
+    tipo: 'benchmark-sintetico', rubric: RUBRICA_SINTETICA, gateReal: 'não avaliado',
+    startedAt, finishedAt: new Date().toISOString(), git: identidade,
+    dataset: { versao: typeof dataset.versao === 'number' ? dataset.versao : null, sha256: hash(raw), total: casos.length },
+    promptSha256: hash(RANKING_PROMPT), provedor: selecao.provider, modelo: safeLabel(selecao.model),
+    revisaoModelo: argumento('revisao-modelo') ? safeLabel(argumento('revisao-modelo')!) : null,
+    parametros: { timeoutMs, maxOutputTokens, maxCalls: limits.maxCalls, maxTotalTokens: limits.maxTotalTokens,
+      priceInputPerMTok: limits.priceInputPerMTok ?? null, priceOutputPerMTok: limits.priceOutputPerMTok ?? null,
+      amostragem: 'defaults do provedor (não controlada)', limite },
+    completo, limiar: LIMIAR_SINTETICO, aprovado, resumo, detalhes,
+  };
+  console.log(JSON.stringify(relatorio, null, 2));
   const saida = argumento('saida');
-  if (saida) {
-    writeFileSync(saida, JSON.stringify({ provedor: selecao.provider, modelo: selecao.model, resumo, detalhes }, null, 2));
-    console.log(`Detalhes gravados em ${saida}`);
-  }
+  if (saida) writeFileSync(saida, JSON.stringify(relatorio, null, 2) + '\n', { flag: 'wx' });
   if (!aprovado) process.exitCode = 2;
 }
-
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
+main().catch(() => {
+  // Entrada/credencial/arquivo de saída inválido; nunca imprimir valores arbitrários.
+  console.error('Falha de configuração, conjunto ou saída. Confira argumentos, dataset e ambiente; nenhum detalhe sensível registrado.');
   process.exitCode = 1;
 });

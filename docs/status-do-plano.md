@@ -23,7 +23,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 | :--- | :--- | :--- |
 | **G0** Fundação | Revisão de segurança interna; nenhum segredo em log; build e testes verdes | **Parcial.** Feito: limite de falhas no login e no webhook no servidor Node e no Worker (D1), modelo de ameaças documentado, container validado, `npm audit` limpo. Pendente: revisão de segurança por pessoa de fora do desenvolvimento |
 | **G1** Triagem confiável | 80% de concordância com o tech lead em 30 chamados reais | **Não atingido.** Falta: o conjunto de 30 chamados anonimizados e a avaliação do tech lead. A classificação atual é determinística e propositalmente simples: no exemplo, o chamado "totais duplicados" ficou como P3 e tipo indefinido, o que mostra a lacuna que o gate precisa medir |
-| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Parcial (sintético).** 7/10 (70%) com `qwen2.5-coder` no conjunto de 10 casos sintéticos. Falta o mesmo teste com casos reais e causa confirmada pelo time |
+| **G2** Diagnóstico | Causa correta entre as três primeiras hipóteses em 60% dos casos | **Não validado (real).** Histórico: 7/10 (70%) com `qwen2.5-coder` na rubrica sintética top-1 anterior. Falta o mesmo teste com casos reais e causa confirmada pelo time |
 | **G3** Patch em sandbox | 50% dos patches passam nos testes do projeto, sem arquivo fora do escopo | **Não iniciado.** Bloqueado por G2 e pela sandbox |
 | **G4** Piloto real | 20 chamados com aceitação de rascunho ≥ 30%, zero merge sem revisão, zero vazamento | **Não iniciado.** Bloqueado por G3 e por GitHub App |
 | **G5** Produto | Três equipes externas por 30 dias | **Não iniciado** |
@@ -54,7 +54,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 
 ## O que não foi feito e por quê
 
-- **Fase 2 (diagnóstico com modelo de linguagem):** parcial. O Ollama local e o conjunto sintético permitiram medir 7/10 (70%) no Gate 2. Falta o conjunto de 30 chamados reais anonimizados com causa confirmada pelo time; sem isso o gate não vale para uso real.
+- **Fase 2 (diagnóstico com modelo de linguagem):** parcial. O Ollama local e o conjunto sintético permitiram medir 7/10 (70%) na rubrica sintética histórica, não no G2 real. Falta o conjunto de 30 chamados reais anonimizados com causa confirmada pelo time; sem isso o gate não vale para uso real.
 - **Fase 3 (patch em sandbox):** implementada na CLI, mas ainda não validada com caso real. Depende de um diagnóstico confiável; sem G2 fechado, o patch é apenas uma hipótese revisável.
 - **Fase 4 (PR):** exige uma GitHub App ou token com escopo mínimo, criado pelo titular da conta. Não crio credenciais em nome de ninguém.
 - **Gate 1 e piloto:** exigem dados reais anonimizados e a avaliação de um tech lead.
@@ -62,7 +62,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 ## Próximos passos, em ordem
 
 1. Definir o piloto: time, quantidade de chamados e regra de anonimização. Destrava G1.
-2. Escolher o provedor de modelo com chave configurada e rodar `npm run avaliar`. O conjunto de 10 casos sintéticos já existe (`evals/casos-sinteticos.json`) e o comando já foi testado com modelo indisponível. Falta só a execução com um modelo real, que destrava G2.
+2. Escolher o provedor de modelo com chave configurada e rodar `npm run avaliar`. O conjunto de 10 casos sintéticos já existe (`evals/casos-sinteticos.json`) e o comando já foi testado com modelo indisponível. Falta nova execução sintética com modelo real autorizado; G2 exige também piloto real e julgamento semântico.
 3. Criar a GitHub App com escopo mínimo, quando chegar a Fase 4.
 4. Configurar `TRUSTED_PROXIES` apenas se o servidor Node rodar atrás de um proxy reverso; o Worker já usa `CF-Connecting-IP`.
 
@@ -110,6 +110,10 @@ Continua dependendo de algo real: a execução da sandbox com isolamento de verd
 ## Atualização: Gate 2 medido (sintético)
 
 - Modelo local: `qwen2.5-coder` via Ollama, sem envio de dados a terceiros.
-- Medição anterior: 8/10 (80%). Reexecução em 2026-12-07 na linha canônica: **7/10 (70%)**. Critério do Gate 2: 60%. **Atingido, apenas nos casos sintéticos.** O resultado fica em `evals/resultados/` (fora do git).
+- Medição anterior: 8/10 (80%). Reexecução em 2026-12-07 na linha canônica: **7/10 (70%)**. Limiar experimental histórico: 60%. Não equivale ao G2 real nem ao proxy top-3 v2. O resultado fica em `evals/resultados/` (fora do git).
 - Falhas: `promise-sem-await`, `cache-sem-invalidacao` e `mutacao-do-original`.
 - Ainda falta: o mesmo teste com chamados reais anonimizados e causas confirmadas pelo time. Sem isso, o G2 não está validado para uso real.
+
+### Protocolo v2
+
+Ver [Evals G1/G2](evals-protocolo.md): o benchmark sintético top-3 lexical é separado do gate real com revisão semântica do tech lead. Validação estrutural não mede acurácia. A medição v2 ainda depende de execução com modelo autorizado.
