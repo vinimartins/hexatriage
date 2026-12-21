@@ -8,6 +8,7 @@
 // Nenhuma chave é lida do arquivo de configuração nem impressa em log.
 
 import { readFileSync } from 'node:fs';
+import { pilotApproval } from './pilotApproval';
 import { resolve } from 'node:path';
 import { connectStdioToolCaller } from '../src/adapters/mcp/stdioToolCaller';
 import { McpTicketSource } from '../src/adapters/mcp/mcpTicketSource';
@@ -292,6 +293,9 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  const pilotProblems=pilotApproval(config,process.argv,process.env);
+  if(pilotProblems.length){for(const issue of pilotProblems)console.error(issue);return 2;}
+
   if (config.modo === 'executar' && !process.argv.includes('--confirmar')) {
     console.error('Modo "executar" escreve no GitHub. Repita com --confirmar para prosseguir.');
     return 2;
@@ -369,6 +373,9 @@ async function main(): Promise<number> {
       defaultRef: config.repositorio.baseRef,
     };
     const baseSha = await new GitHubAdapter(configGithub).resolveBase();
+    if(process.argv.includes('--piloto') && baseSha!==process.env.HEXATRIAGE_PILOT_BASE_SHA){
+      console.error('SHA remoto diverge da autorização do piloto.');return 2;
+    }
     const github = new GitHubAdapter({ ...configGithub, pinnedSha: baseSha });
     const redact = redator();
     const model = createLanguageModelPort({

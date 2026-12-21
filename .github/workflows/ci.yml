@@ -86,8 +86,14 @@ jobs:
           HEXATRIAGE_SMOKE_DOCKER: '1'
         run: |
           code=0
-          node --import tsx --test --test-name-pattern='^smoke real:' src/adapters/sandbox/dockerSandbox.test.ts src/adapters/sandbox/gitSnapshot.test.ts || code=$?
+          node --import tsx --test --test-name-pattern='^smoke real:' src/adapters/sandbox/dockerSandbox.test.ts src/adapters/sandbox/gitSnapshot.test.ts cli/piloto-controlado.test.ts || code=$?
           printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-smoke/smoke.exit"
+          exit "$code"
+      - name: Piloto local MCP e Docker (dados sintéticos)
+        run: |
+          code=0
+          node --import tsx cli/piloto-controlado.ts --docker > "$RUNNER_TEMP/hexa-smoke/pilot.json" || code=$?
+          printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-smoke/pilot.exit"
           exit "$code"
       - if: always()
         uses: actions/upload-artifact@v4
