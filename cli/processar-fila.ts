@@ -362,12 +362,14 @@ async function main(): Promise<number> {
   }
 
   try {
-    const github = new GitHubAdapter({
+    const configGithub = {
       owner: config.repositorio.owner,
       repo: config.repositorio.repo,
       token,
       defaultRef: config.repositorio.baseRef,
-    });
+    };
+    const baseSha = await new GitHubAdapter(configGithub).resolveBase();
+    const github = new GitHubAdapter({ ...configGithub, pinnedSha: baseSha });
     const redact = redator();
     const model = createLanguageModelPort({
       diagnoser: diagnosis,
@@ -393,6 +395,8 @@ async function main(): Promise<number> {
         sandbox,
         pullRequests: github,
         redact,
+        baseRef: config.repositorio.baseRef,
+        baseSha,
       },
     });
 

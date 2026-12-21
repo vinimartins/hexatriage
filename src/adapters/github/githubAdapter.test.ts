@@ -164,3 +164,16 @@ test('helpers de caminho e ref recusam as formas perigosas', () => {
   assert.equal(refSegura('a.lock'), false);
   assert.equal(refSegura('/a'), false);
 });
+
+test('base fixada usa SHA na leitura e recusa branch se base mudou', async () => {
+  const base='a'.repeat(40), changed='b'.repeat(40);
+  const {fetch,chamadas}=dublê({
+    'GET /contents/src/a.ts':{body:{encoding:'base64',content:'eA=='}},
+    'GET /git/ref/heads/main':{body:{object:{sha:changed}}}
+  });
+  const adapter=new GitHubAdapter({owner:'dono',repo:'repo',token:TOKEN,fetch,pinnedSha:base});
+  assert.equal(await adapter.readFile('src/a.ts'),'x');
+  assert.match(chamadas[0].url,new RegExp('ref='+base+'$'));
+  await assert.rejects(adapter.createBranch('hexatriage/ch-1','main'),/Base mudou/);
+  assert.ok(chamadas.every(c=>c.metodo==='GET'));
+});

@@ -1,3 +1,4 @@
+import type { VerificationEvidence } from './triagePorts';
 // Porta da fila de chamados. Genérica: cada sistema cliente implementa o seu adaptador.
 
 export interface ItemDaFila {
@@ -12,6 +13,7 @@ export interface ResultadoDaFila {
   ticketId: string;
   status: StatusDaFila;
   detalhe: string;
+  evidence?: VerificationEvidence;
 }
 
 export interface FilaPort {

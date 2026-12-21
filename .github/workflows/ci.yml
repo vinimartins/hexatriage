@@ -86,7 +86,7 @@ jobs:
           HEXATRIAGE_SMOKE_DOCKER: '1'
         run: |
           code=0
-          node --import tsx --test --test-name-pattern='^smoke real:' src/adapters/sandbox/dockerSandbox.test.ts || code=$?
+          node --import tsx --test --test-name-pattern='^smoke real:' src/adapters/sandbox/dockerSandbox.test.ts src/adapters/sandbox/gitSnapshot.test.ts || code=$?
           printf '%s\n' "$code" > "$RUNNER_TEMP/hexa-smoke/smoke.exit"
           exit "$code"
       - if: always()

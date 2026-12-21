@@ -3,6 +3,7 @@
 // - Token vem da configuração (ambiente do operador). Nunca aparece em erro nem em log.
 // - fetch é injetado: os testes usam um dublê, sem rede.
 
+import { patchIdentity } from '../../core/domain/patchIdentity';
 import type { FileChange, PullRequestDraft, PullRequestPort, RepositoryPort } from '../../core/ports/triagePorts';
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -12,6 +13,7 @@ export interface GitHubConfig {
   repo: string;
   token: string;
   defaultRef?: string;
+  pinnedSha?: string;
   apiBase?: string;
   fetch?: FetchLike;
 }
@@ -40,8 +42,8 @@ const TAMANHO_MAXIMO_ARQUIVO = 1_000_000;
  */
 export function caminhoDeRepositorioSeguro(path: string): boolean {
   if (path.length === 0 || path.length > 1024) return false;
-  if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) return false;
-  return path.split('/').every((parte) => parte.length > 0 && parte !== '.' && parte !== '..');
+  if (path.startsWith('/') || /[\\:\x00-\x1f\x7f]/.test(path)) return false;
+  return path.split('/').every((parte) => parte.length > 0 && parte !== '.' && parte !== '..' && parte.toLowerCase() !== '.git');
 }
 
 /** Ref válida pela regra do Git: sem espaços, `..`, `~^:?*[\\`, barra dupla ou sufixo `.lock`. */
@@ -57,12 +59,14 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
   private readonly base: string;
   private readonly fetchImpl: FetchLike;
   private readonly defaultRef: string;
+  private readonly published = new Map<string,{sha:string,patchSha256:string}>();
 
   constructor(private readonly config: GitHubConfig) {
     if (!config.token.trim()) throw new Error('Token do GitHub ausente.');
     this.base = `${config.apiBase ?? 'https://api.github.com'}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`;
     this.fetchImpl = config.fetch ?? ((url, init) => fetch(url, init));
     this.defaultRef = config.defaultRef ?? 'main';
+    if (config.pinnedSha && !/^[0-9a-f]{40}$/.test(config.pinnedSha)) throw new Error('SHA fixado inválido.');
   }
 
   private async requisitar<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
@@ -80,11 +84,24 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
     return (await resposta.json()) as T;
   }
 
+  async resolveBase(ref = this.defaultRef): Promise<string> {
+    if (!refSegura(ref)) throw new Error('Referência base inválida.');
+    const result = await this.requisitar<{object:{sha:string}}>('GET', `/git/ref/heads/${codificarCaminho(ref)}`);
+    if (!/^[0-9a-f]{40}$/.test(result.object?.sha)) throw new Error('SHA base inválido.');
+    return result.object.sha;
+  }
+  private async assertBase(ref = this.defaultRef): Promise<void> {
+    if (this.config.pinnedSha && (ref !== this.defaultRef || await this.resolveBase(ref) !== this.config.pinnedSha)) throw new Error('Base mudou; revalidar antes de escrever.');
+  }
+  private assertBranch(branch: string): void {
+    if (this.config.pinnedSha && (!branch.startsWith('hexatriage/') || branch === this.defaultRef)) throw new Error('Branch não autorizada para snapshot.');
+  }
+
   async readFile(path: string): Promise<string> {
     if (!caminhoDeRepositorioSeguro(path)) throw new Error('Caminho de repositório inseguro recusado.');
     const dados = await this.requisitar<{ content: string; encoding: string }>(
       'GET',
-      `/contents/${codificarCaminho(path)}?ref=${encodeURIComponent(this.defaultRef)}`
+      `/contents/${codificarCaminho(path)}?ref=${encodeURIComponent(this.config.pinnedSha ?? this.defaultRef)}`
     );
     if (dados.encoding !== 'base64') throw new Error('Codificação de arquivo não suportada.');
     const bytes = Buffer.from(dados.content, 'base64');
@@ -96,6 +113,17 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
 
   async createBranch(name: string, baseRef: string): Promise<void> {
     if (!refSegura(name) || !refSegura(baseRef)) throw new Error('Nome de referência inseguro recusado.');
+    this.assertBranch(name);
+    if (this.config.pinnedSha) {
+      await this.assertBase(baseRef);
+      try { await this.requisitar('POST','/git/refs',{ref:`refs/heads/${name}`,sha:this.config.pinnedSha}); }
+      catch (error) {
+        if (!(error instanceof GitHubError) || error.status !== 422) throw error;
+        // A branch já existe: commitFiles verificará a identidade, sem force.
+        await this.requisitar('GET',`/git/ref/heads/${codificarCaminho(name)}`);
+      }
+      return;
+    }
     const base = await this.requisitar<{ object: { sha: string } }>('GET', `/git/ref/heads/${codificarCaminho(baseRef)}`);
     await this.requisitar('POST', '/git/refs', { ref: `refs/heads/${name}`, sha: base.object.sha });
   }
@@ -107,6 +135,11 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
       if (!caminhoDeRepositorioSeguro(arquivo.path)) {
         throw new Error(`Caminho inseguro recusado no commit: ${arquivo.path}`);
       }
+    }
+    this.assertBranch(branch);
+    if (this.config.pinnedSha) {
+      await this.commitPinned(branch,files,message);
+      return;
     }
     const ref = await this.requisitar<{ object: { sha: string } }>('GET', `/git/ref/heads/${codificarCaminho(branch)}`);
     const commitAtual = await this.requisitar<{ tree: { sha: string } }>('GET', `/git/commits/${ref.object.sha}`);
@@ -134,12 +167,58 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
     });
   }
 
+  private async commitPinned(branch: string, files: FileChange[], message: string): Promise<void> {
+    const base = this.config.pinnedSha!;
+    const patchSha256 = patchIdentity(files);
+    if (!branch.endsWith('-' + base.slice(0,12) + '-' + patchSha256.slice(0,16))) throw new Error('Branch não corresponde ao patch validado.');
+    await this.assertBase();
+    const refPath = `/git/ref/heads/${codificarCaminho(branch)}`;
+    const current = (await this.requisitar<{object:{sha:string}}>('GET',refPath)).object.sha;
+    const parent = await this.requisitar<{tree:{sha:string}}>('GET',`/git/commits/${base}`);
+    const listing = await this.requisitar<{truncated?:boolean,tree:Array<{path:string,mode:string,type:string}>}>('GET',`/git/trees/${parent.tree.sha}?recursive=1`);
+    if (listing.truncated) throw new Error('Árvore base incompleta.');
+    const entries = [];
+    for (const file of files) {
+      const old = listing.tree.find(e=>e.path===file.path);
+      if (!old || old.type!=='blob' || !['100644','100755'].includes(old.mode)) throw new Error('Patch fora dos arquivos regulares da base.');
+      const blob = await this.requisitar<{sha:string}>('POST','/git/blobs',{content:file.content,encoding:'utf-8'});
+      entries.push({path:file.path,mode:old.mode,type:'blob',sha:blob.sha});
+    }
+    const tree = await this.requisitar<{sha:string}>('POST','/git/trees',{base_tree:parent.tree.sha,tree:entries});
+    if (current !== base) {
+      const existing = await this.requisitar<{tree:{sha:string},parents:Array<{sha:string}>}>('GET',`/git/commits/${current}`);
+      if (existing.tree.sha!==tree.sha || existing.parents.length!==1 || existing.parents[0].sha!==base) throw new Error('Branch existente diverge; revisão humana necessária.');
+      this.published.set(branch,{sha:current,patchSha256});
+      return;
+    }
+    const commit = await this.requisitar<{sha:string}>('POST','/git/commits',{message,tree:tree.sha,parents:[base]});
+    await this.assertBase();
+    if ((await this.requisitar<{object:{sha:string}}>('GET',refPath)).object.sha!==base) throw new Error('Branch mudou antes da escrita.');
+    await this.requisitar('PATCH',`/git/refs/heads/${codificarCaminho(branch)}`,{sha:commit.sha,force:false});
+    this.published.set(branch,{sha:commit.sha,patchSha256});
+  }
+
   async openPullRequest(draft: PullRequestDraft): Promise<{ url: string }> {
     if (draft.draft !== true) throw new Error('Somente rascunho de PR é permitido.');
     if (!refSegura(draft.branch) || !refSegura(draft.baseRef)) {
       throw new Error('Referência insegura recusada antes de abrir o PR.');
     }
-    const pr = await this.requisitar<{ html_url: string; draft: boolean }>('POST', '/pulls', {
+    this.assertBranch(draft.branch);
+    const published = this.published.get(draft.branch);
+    if (this.config.pinnedSha) {
+      if (!published || !draft.evidence || draft.evidence.baseSha!==this.config.pinnedSha || draft.evidence.patchSha256!==published.patchSha256 ||
+          !draft.evidence.checks.length || draft.evidence.checks.some(c=>c.exitCode!==0||c.timedOut)) throw new Error('Evidência não corresponde ao commit.');
+      await this.assertBase(draft.baseRef);
+      const head = (await this.requisitar<{object:{sha:string}}>('GET',`/git/ref/heads/${codificarCaminho(draft.branch)}`)).object.sha;
+      if (head!==published.sha) throw new Error('Branch mudou após validação.');
+      const existing = await this.requisitar<Array<{html_url:string,draft:boolean,state:string,head:{sha:string},base:{sha:string}}>>('GET',`/pulls?state=all&head=${encodeURIComponent(this.config.owner+':'+draft.branch)}&base=${encodeURIComponent(draft.baseRef)}`);
+      if (existing.length) {
+        const p = existing.length===1 ? existing[0] : undefined;
+        if (!p || !p.draft || p.state!=='open' || p.head.sha!==head || p.base.sha!==this.config.pinnedSha) throw new Error('PR existente exige revisão humana.');
+        return {url:p.html_url};
+      }
+    }
+    const pr = await this.requisitar<{ html_url: string; draft: boolean; head?:{sha:string}; base?:{sha:string} }>('POST', '/pulls', {
       title: draft.title,
       head: draft.branch,
       base: draft.baseRef,
@@ -147,6 +226,7 @@ export class GitHubAdapter implements RepositoryPort, PullRequestPort {
       draft: true,
     });
     if (pr.draft !== true) throw new Error('GitHub não criou o PR como rascunho.');
+    if (this.config.pinnedSha && (pr.head?.sha!==published?.sha || pr.base?.sha!==this.config.pinnedSha)) throw new Error('Referência do PR divergiu; rascunho exige revisão humana.');
     return { url: pr.html_url };
   }
 }
