@@ -11,7 +11,22 @@ npm run avaliar -- --validar
 HEXATRIAGE_PROVIDER=ollama HEXATRIAGE_MODEL=qwen2.5-coder npm run avaliar -- --revisao-modelo=DIGEST_OU_VERSAO_VERIFICADA --saida=evals/resultados/benchmark-v2.json
 ```
 
-Crie o diretório de saída antes do comando; o arquivo não será sobrescrito. Exit 0: conjunto estrutural válido em modo validar, ou benchmark sintético completo aprovado; 1: configuração inválida; 2: benchmark não aprovado/incompleto. Relatório: SHA/dirty (null se não houver checkout Git), SHA256 dataset/prompt, provedor/modelo/revisão informada pelo operador, limites, tempos, tokens/custo estimado quando disponíveis e erro por caso. Não guarda prompts, respostas brutas, URLs, chaves ou mensagens do provedor. Defaults de amostragem do provedor não são fixados; registrar revisão/modelo efetivos é responsabilidade do operador. Redação é heurística, não garantia de ausência de vazamentos.
+Crie o diretório de saída antes do comando; o arquivo não será sobrescrito. Exit 0: conjunto estrutural válido em modo validar, ou benchmark sintético completo aprovado; 1: configuração inválida; 2: benchmark não aprovado/incompleto. Relatório: SHA/dirty (null se não houver checkout Git), SHA256 dataset/prompt, provedor/modelo/revisão informada pelo operador, limites, tempos, tokens/custo estimado quando disponíveis e erro por caso. Não guarda prompts, respostas brutas, URLs, chaves ou mensagens do provedor. No modo padrão, defaults de amostragem do provedor não são fixados; registrar revisão/modelo efetivos é responsabilidade do operador. Redação é heurística, não garantia de ausência de vazamentos.
+
+## Experimento Ollama com saída estruturada (opt-in)
+
+O modo `--structured` mantém o dataset, scorer, denominador e limiar v2. Restringe a geração a JSON Schema com 1–3 hipóteses, caminhos enumerados a partir de **todo** o contexto do caso (sem revelar arquivo esperado ou palavras-chave), temperatura 0 e seed 42. A saída continua submetida ao parser canônico e redator; o schema não garante correção semântica, nem garante reprodução bit a bit. O modo padrão e o diagnóstico/patch de produção não mudam.
+
+Execute com Ollama local, modelo previamente baixado e serviço iniciado sem cloud (`OLLAMA_NO_CLOUD=1`). Use somente o loopback explícito (IPv4 ou IPv6, porta 11434; redirecionamentos recusados). Não use modelos cloud nem dados reais.
+
+```sh
+HEXATRIAGE_PROVIDER=ollama HEXATRIAGE_MODEL=qwen2.5-coder:7b \
+OLLAMA_BASE_URL=http://127.0.0.1:11434 HEXATRIAGE_MAX_CALLS=10 \
+HEXATRIAGE_MAX_TOKENS=20000 HEXATRIAGE_TIMEOUT_MS=180000 \
+npm run avaliar -- --structured --revisao-modelo=DIGEST_VERIFICADO --saida=benchmark-structured.json
+```
+
+Relatório inclui protocolo, SHA256 por schema e parâmetros de amostragem. Falhas de ranking são classificadas por códigos fixos (JSON, envelope, quantidade, hipótese, caminhos, duplicatas ou tamanho); erros de provedor/orçamento são separados, sem ecoar resposta. Não há retry seletivo: compare todos os casos com a linha de base. Como o prompt e a amostragem também mudam, uma diferença de score não pode ser atribuída exclusivamente ao schema.
 
 ## Piloto real: 30 chamados anonimizados (a coletar, sem dados reais neste repositório)
 
