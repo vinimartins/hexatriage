@@ -35,3 +35,19 @@ Relatório inclui protocolo, SHA256 por schema e parâmetros de amostragem. Falh
 3. G1: concordância exata da classificação com o tech lead em >=24/30 (80%). Registrar matriz de confusão, erros, revisão e denominador; sem excluir casos difíceis.
 4. G2: o tech lead avalia, sem saber o score lexical, as três hipóteses ordenadas; acerto se uma explica semanticamente a RCA confirmada e aponta contexto correto; >=18/30 (60%) e zero vazamento de dados de teste marcados sensíveis. Casos sem resposta ou erro contam como falha. Manter checklist de canários, revisão e resultados por caso em ambiente restrito. Nenhum resultado sintético libera G1/G2.
 5. Publicar somente métricas agregadas autorizadas, hash, revisão e limitações, nunca conteúdo real. Sem aprovação humana, G3/piloto continuam bloqueados.
+
+## P1: holdout sintético congelado e privado
+
+Corpus P1 de 30 casos inéditos para o benchmark, mantido exclusivamente no repositório privado do laboratório. Mesma rubrica lexical v2 e limiar de 60%; execução completa, sem seleção ou retries por caso. Não é uma amostra de chamados reais nem uma avaliação independente por outro autor. O arquivo de oráculos e o gerador nunca entram no prompt. Cada caso tem reprodução executável e correção de referência validadas antes da inferência.
+
+O modo `--holdout-p1` exige o SHA256 previamente registrado no código, 30/30 casos, Ollama loopback sem cloud, modo estruturado, Qwen2.5-Coder 7B e digest declarado fixo. Antes da inferência o operador deve conferir o digest real em `ollama list` / API local tags, iniciar o serviço isolado sem cloud e revisar o corpus. Não enviar código/arquivos privados reais. O SHA declarado pelo operador não atesta sozinho o binário em execução.
+
+```sh
+node --import tsx cli/avaliar-diagnostico.ts --validar --holdout-p1 --conjunto=/caminho/privado/holdout-p1-v1.json
+HEXATRIAGE_PROVIDER=ollama HEXATRIAGE_MODEL=qwen2.5-coder:7b \
+OLLAMA_BASE_URL=http://127.0.0.1:11434 HEXATRIAGE_MAX_CALLS=30 \
+HEXATRIAGE_MAX_TOKENS=60000 HEXATRIAGE_TIMEOUT_MS=180000 \
+npm run avaliar -- --holdout-p1 --structured --conjunto=/caminho/privado/holdout-p1-v1.json --revisao-modelo=sha256:dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364 --saida=holdout-report.json
+```
+
+Não ajustar prompt/modelo/rubrica após observar resultados sem criar outro conjunto independente. Uma avaliação semântica humana cegada permanece necessária; nenhuma aprovação sintética autoriza piloto externo ou merge.
