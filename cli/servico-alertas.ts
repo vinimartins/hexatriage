@@ -4,6 +4,8 @@
 //     --spool <spool.jsonl> --estado <estado.json> --smith <registro.jsonl> \
 //     [--candidatas <missoes.json>] [--coletar]
 // --coletar lê o JSON do conector Outlook do stdin e deposita no spool.
+// Para verificar o remetente, o conector deve incluir internetMessageHeaders
+// (Graph, com $select); sem isso o alerta entra como "não verificado".
 // Candidatas: JSON [{numero,titulo,estado,rotulos,url}] buscado de forma
 // sequencial/espaçada no GitHub pelo processo autorizado (anti-429).
 // Saída: JSON do ciclo; checkpoint só quando importa. Sem chave BYOK no
