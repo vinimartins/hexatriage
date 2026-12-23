@@ -41,3 +41,15 @@ export function configCota(env: Record<string, string | undefined>): ConfigCota 
   const limite = Number(env.CLOUDFLARE_LIMITE_DIARIO ?? 100_000);
   return { token, accountId, limite: Number.isFinite(limite) && limite > 0 ? limite : 100_000 };
 }
+
+export interface ConfigTelegram { token: string; chatId: string }
+
+/** Telegram opcional (mesmas variáveis da AEEPET AI Bridge); meia configuração é erro. */
+export function configTelegram(env: Record<string, string | undefined>): ConfigTelegram | undefined {
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = env.TELEGRAM_CHAT_ID?.trim();
+  if (!token && !chatId) return undefined;
+  if (!token) throw new Error('defina TELEGRAM_BOT_TOKEN junto com TELEGRAM_CHAT_ID');
+  if (!chatId) throw new Error('defina TELEGRAM_CHAT_ID junto com TELEGRAM_BOT_TOKEN');
+  return { token, chatId };
+}

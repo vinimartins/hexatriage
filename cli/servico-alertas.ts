@@ -7,6 +7,9 @@
 // --medir-cota mede a cota diária pela GraphQL Analytics API da Cloudflare
 // (CLOUDFLARE_WORKERS_API_TOKEN + CLOUDFLARE_ACCOUNT_ID): alerta em 75%, 90%
 // e excedido antes do e-mail, com fonte autenticada; 1 consulta por ciclo.
+// TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (opcionais): o checkpoint vai ao
+// Telegram; falha de entrega fica pendente em <spool>.telegram-pendente e é
+// reenviada no ciclo seguinte.
 // --graph coleta direto do Microsoft Graph (coletor próprio, com os
 // cabeçalhos de autenticação) e deposita no spool; exige GRAPH_CLIENT_ID e
 // um graph-login prévio (docs/coletor-graph.md). [--graph-horas 48]
@@ -26,7 +29,8 @@ import { BuscaMissoesGithub } from '../src/adapters/email/buscaMissoesGithub';
 import { MedidorArquivo } from '../src/adapters/email/medidorArquivo';
 import { executarCiclo } from '../src/core/usecases/servicoAlertas';
 import type { MissaoCandidata } from '../src/core/domain/correlacaoMissao';
-import { configCota, configGraph, lerArgumento } from './args';
+import { configCota, configGraph, configTelegram, lerArgumento } from './args';
+import { entregarCheckpoint, NotificadorTelegram } from '../src/adapters/notificacao/notificadorTelegram';
 import { MedidorCotaCloudflare } from '../src/adapters/cloudflare/medidorCotaCloudflare';
 import { ColetorGraph } from '../src/adapters/email/coletorGraph';
 import { TokenGraphArquivo } from '../src/adapters/email/graphToken';
@@ -74,6 +78,12 @@ if (caminhoCandidatas) {
   catch { console.error(`aviso: candidatas ilegíveis em ${caminhoCandidatas}; seguindo sem correlação`); }
 }
 
+let telegram: NotificadorTelegram | undefined;
+try {
+  const tg = configTelegram(process.env);
+  if (tg) telegram = new NotificadorTelegram(tg.token, tg.chatId);
+} catch (erro) { console.error(`erro: ${(erro as Error).message}`); process.exit(2); }
+
 let medidorCota: MedidorCotaCloudflare | undefined;
 if (process.argv.includes('--medir-cota')) {
   try {
@@ -94,3 +104,11 @@ const resultado = await executarCiclo({
 console.log(JSON.stringify(resultado, null, 2));
 if (resultado.falhasFontes?.length) console.error(`AVISO: fonte(s) falharam: ${resultado.falhasFontes.join(' | ')}`);
 if (resultado.checkpoint) console.error(`CHECKPOINT:\n${resultado.checkpoint}`);
+if (telegram) {
+  const entrega = await entregarCheckpoint(telegram, resultado.checkpoint, `${spool}.telegram-pendente`);
+  if (entrega.enviado) console.error('telegram: checkpoint entregue');
+  if (entrega.pendente) {
+    console.error(`telegram: entrega falhou, fica pendente para o próximo ciclo (${entrega.erro})`);
+    process.exitCode = 3;
+  }
+}

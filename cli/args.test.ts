@@ -28,3 +28,11 @@ test('config da medição de cota: token e conta obrigatórios, limite padrão d
   assert.deepEqual(configCota({ CLOUDFLARE_WORKERS_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'c' }), { token: 't', accountId: 'c', limite: 100_000 });
   assert.equal(configCota({ CLOUDFLARE_WORKERS_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'c', CLOUDFLARE_LIMITE_DIARIO: '10000000' }).limite, 10_000_000);
 });
+
+test('config do Telegram: opcional; meia configuração é erro', async () => {
+  const { configTelegram } = await import('./args');
+  assert.equal(configTelegram({}), undefined);
+  assert.deepEqual(configTelegram({ TELEGRAM_BOT_TOKEN: 'b', TELEGRAM_CHAT_ID: 'c' }), { token: 'b', chatId: 'c' });
+  assert.throws(() => configTelegram({ TELEGRAM_BOT_TOKEN: 'b' }), /TELEGRAM_CHAT_ID/);
+  assert.throws(() => configTelegram({ TELEGRAM_CHAT_ID: 'c' }), /TELEGRAM_BOT_TOKEN/);
+});
