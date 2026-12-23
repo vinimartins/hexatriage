@@ -35,3 +35,26 @@ test('cursor: linha incompleta espera o restante; spool truncado relê do iníci
   const novos = await new SpoolEmailAlertSource(spool).buscarNovos();
   assert.deepEqual(novos.map((e) => e.assunto), ['z']);
 });
+
+test('cursor: acima do máximo por ciclo, o excedente fica para o próximo ciclo (nada se perde)', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'spool-'));
+  const spool = join(dir, 'spool.jsonl');
+  await writeFile(spool, linha('a') + linha('b') + linha('c'));
+  const fonte = new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2);
+  assert.deepEqual((await fonte.buscarNovos()).map((e) => e.assunto), ['a', 'b']);
+  await fonte.confirmar();
+  const resto = new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2);
+  assert.deepEqual((await resto.buscarNovos()).map((e) => e.assunto), ['c']);
+  await resto.confirmar();
+  assert.equal((await new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2).buscarNovos()).length, 0);
+});
+
+test('cursor: linhas inválidas contam no máximo e o cursor passa por elas', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'spool-'));
+  const spool = join(dir, 'spool.jsonl');
+  await writeFile(spool, 'lixo\n' + linha('a') + linha('b'));
+  const fonte = new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2);
+  assert.deepEqual((await fonte.buscarNovos()).map((e) => e.assunto), ['a']);
+  await fonte.confirmar();
+  assert.deepEqual((await new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2).buscarNovos()).map((e) => e.assunto), ['b']);
+});

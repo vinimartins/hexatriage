@@ -41,6 +41,7 @@ export class SpoolEmailAlertSource implements FonteDeAlertasPort {
   constructor(
     private readonly caminho: string,
     private readonly caminhoCursor: string = `${caminho}.cursor`,
+    private readonly maximo: number = MAXIMO,
   ) {}
 
   private async cursorConfirmado(): Promise<{ offset: number; mtimeMs: number }> {
@@ -75,10 +76,12 @@ export class SpoolEmailAlertSource implements FonteDeAlertasPort {
       const texto = buffer.toString('utf8');
       const ultimoFim = texto.lastIndexOf('\n');
       if (ultimoFim < 0) { this.pendente = { offset, tamanho, mtimeMs: info.mtimeMs }; return []; }
-      this.pendente = { offset: offset + Buffer.byteLength(texto.slice(0, ultimoFim + 1), 'utf8'), tamanho, mtimeMs: info.mtimeMs };
-      return texto.slice(0, ultimoFim)
-        .split('\n')
-        .slice(0, MAXIMO)
+      // Até `maximo` linhas completas por ciclo; o cursor avança só até a
+      // última linha lida — o excedente fica para o próximo ciclo.
+      const linhas = texto.slice(0, ultimoFim).split('\n').slice(0, this.maximo);
+      const bytesLidos = linhas.reduce((total, linha) => total + Buffer.byteLength(linha, 'utf8') + 1, 0);
+      this.pendente = { offset: offset + bytesLidos, tamanho, mtimeMs: info.mtimeMs };
+      return linhas
         .map((linha) => parseEmailDeAlerta(linha.trim()))
         .filter((e): e is EmailDeAlerta => e !== undefined);
     } finally { await arquivo.close(); }
