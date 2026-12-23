@@ -19,6 +19,8 @@ import type {
 /** Chamadas externas do ciclo — prova do orçamento, sem percentual inventado. */
 export interface ConsumoCiclo {
   buscasGithub: number;
+  /** Consultas das fontes triadas (ex.: GraphQL da cota): 1 por fonte por ciclo. */
+  consultasFontes: number;
   medicoes: number;
   enriquecimentos: number;
   escritasEstado: number;
@@ -27,6 +29,7 @@ export interface ConsumoCiclo {
 /** Teto declarado: cron 1h ⇒ Outlook 24/dia; o resto só com alerta novo. */
 export const ORCAMENTO_REQ_DIA = {
   outlook: 24,
+  fontesTriadas: '1 consulta por fonte por ciclo (cron 1h ⇒ 24/dia)',
   github: '≤ 1 por serviço com alerta novo por ciclo',
   medidor: '≤ 1 por serviço com alerta novo por ciclo',
   byok: '≤ 1 por ciclo com novidade',
@@ -67,10 +70,11 @@ const PESO: Record<Severidade, number> = { info: 0, aviso: 1, critico: 2 };
 
 export async function executarCiclo(deps: DependenciasServico): Promise<ResultadoCiclo> {
   const agora = deps.agora ?? (() => new Date().toISOString());
-  const consumo: ConsumoCiclo = { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 };
+  const consumo: ConsumoCiclo = { buscasGithub: 0, consultasFontes: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 };
   const triados: AlertaTriado[] = [];
   const falhasFontes: string[] = [];
   for (const fonte of deps.fontesTriadas ?? []) {
+    consumo.consultasFontes++;
     try { triados.push(...(await fonte.buscarAlertas())); }
     catch (erro) { falhasFontes.push((erro as Error).message.slice(0, 300)); }
   }

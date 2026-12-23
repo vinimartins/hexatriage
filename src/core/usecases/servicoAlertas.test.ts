@@ -92,7 +92,7 @@ test('eficiência: 75%+excedido mesmo serviço = 1 GitHub, 1 medição, 1 BYOK, 
   });
   assert.equal(r.novos.length, 2);
   assert.deepEqual(chamadas, { github: 1, medidor: 1, byok: 1, escritas: 1, confirmado: 1 });
-  assert.deepEqual(r.consumo, { buscasGithub: 1, medicoes: 1, enriquecimentos: 1, escritasEstado: 1 });
+  assert.deepEqual(r.consumo, { buscasGithub: 1, consultasFontes: 0, medicoes: 1, enriquecimentos: 1, escritasEstado: 1 });
   // BYOK só no mais severo (excedido/crítico), aviso sem enriquecimento.
   const critico = r.novos.find((n) => n.alerta.severidade === 'critico');
   const aviso = r.novos.find((n) => n.alerta.severidade === 'aviso');
@@ -110,7 +110,7 @@ test('eficiência: ciclo sem novidade não chama GitHub, medidor nem BYOK', asyn
   d.medidor = { medir: async () => { chamadas++; return 'x'; } };
   const r = await executarCiclo({ ...d, enriquecedor: { enriquecer: async () => { chamadas++; return 'x'; } } });
   assert.equal(chamadas, 0);
-  assert.deepEqual(r.consumo, { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 });
+  assert.deepEqual(r.consumo, { buscasGithub: 0, consultasFontes: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 });
 });
 
 test('fonte medida pela API entra no ciclo e une com o e-mail do mesmo limiar/dia', async () => {
@@ -136,4 +136,12 @@ test('falha de uma fonte medida não derruba o ciclo: e-mail segue e a falha é 
   });
   assert.equal(r.novos.length, 1);
   assert.deepEqual(r.falhasFontes, ['GraphQL fora (HTTP 503)']);
+});
+
+test('consumo conta as consultas das fontes triadas, inclusive em ciclo sem novidade', async () => {
+  let consultas = 0;
+  const fonte = { buscarAlertas: async () => { consultas++; return []; } };
+  const r = await executarCiclo({ ...deps(), fonte: { buscarNovos: async () => [] }, fontesTriadas: [fonte] });
+  assert.equal(consultas, 1);
+  assert.equal(r.consumo.consultasFontes, 1);
 });
