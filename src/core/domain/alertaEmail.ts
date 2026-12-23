@@ -8,6 +8,11 @@ export interface EmailDeAlerta {
   assunto: string;
   corpoTexto: string;
   recebidoEm: string; // ISO 8601
+  /**
+   * Cabeçalho Authentication-Results (SPF/DKIM/DMARC) do servidor que
+   * recebeu, quando o conector o entrega. O From sozinho pode ser forjado.
+   */
+  autenticacao?: string;
 }
 
 export type Severidade = 'info' | 'aviso' | 'critico';
@@ -23,6 +28,8 @@ export interface AlertaTriado {
   limiteDiario?: number;
   acoes: string[];
   resumo: string;
+  /** true só com DKIM ou DMARC aprovados no Authentication-Results. */
+  remetenteVerificado: boolean;
 }
 
 const REMETENTE_CLOUDFLARE = /@(?:notify\.)?cloudflare\.com$/i;
@@ -31,6 +38,21 @@ const REMETENTE_CLOUDFLARE = /@(?:notify\.)?cloudflare\.com$/i;
 export function remetenteCloudflare(remetente: string): boolean {
   const endereco = remetente.match(/<([^>]+)>/)?.[1] ?? remetente;
   return REMETENTE_CLOUDFLARE.test(endereco.trim());
+}
+
+export type ResultadoAutenticacao = 'aprovada' | 'reprovada' | 'ausente';
+
+/**
+ * Lê o Authentication-Results: qualquer spf/dkim/dmarc reprovado
+ * (fail/softfail/permerror) reprova; DKIM ou DMARC `pass` aprova; o resto
+ * (sem cabeçalho, só SPF, `none`) fica ausente — sem prova do remetente.
+ */
+export function autenticacaoDoRemetente(cabecalho: string | undefined): ResultadoAutenticacao {
+  if (!cabecalho?.trim()) return 'ausente';
+  const texto = cabecalho.toLowerCase();
+  if (/\b(?:spf|dkim|dmarc)\s*=\s*(?:fail|softfail|permerror)\b/.test(texto)) return 'reprovada';
+  if (/\b(?:dkim|dmarc)\s*=\s*pass\b/.test(texto)) return 'aprovada';
+  return 'ausente';
 }
 
 function percentual(texto: string): number | undefined {
@@ -54,6 +76,10 @@ export function triarEmailDeAlerta(email: EmailDeAlerta): AlertaTriado | undefin
   const ehCloudflare = remetenteCloudflare(email.remetente);
   const ehCotaWorkers = /workers|pages functions/i.test(texto) && /limite|quota|cota/i.test(texto);
   if (!ehCloudflare || !ehCotaWorkers) return undefined;
+  const autenticacao = autenticacaoDoRemetente(email.autenticacao);
+  if (autenticacao === 'reprovada') return undefined; // From forjado: descarta
+  const remetenteVerificado = autenticacao === 'aprovada';
+  const aviso = remetenteVerificado ? '' : ' Remetente não verificado (sem DKIM/DMARC): confirmar no painel antes de agir.';
 
   const pct = percentual(texto);
   const excedido = /excedido|exceeded|atingiu o limite|reached.*limit/i.test(texto) || (pct !== undefined && pct >= 100);
@@ -83,9 +109,10 @@ export function triarEmailDeAlerta(email: EmailDeAlerta): AlertaTriado | undefin
     percentualDoLimite: excedido ? 100 : pct,
     limiteDiario: limite(texto),
     acoes,
-    resumo: excedido
+    resumo: (excedido
       ? 'Cota diária de Workers excedida: Workers podem falhar até o reset. Medir por API, não sondar em rajada e subir contingência fora da cota.'
-      : `Cota diária de Workers em ${pct ?? '?'}%: medir por API e identificar o maior consumidor antes do teto.`,
+      : `Cota diária de Workers em ${pct ?? '?'}%: medir por API e identificar o maior consumidor antes do teto.`) + aviso,
+    remetenteVerificado,
   };
 }
 

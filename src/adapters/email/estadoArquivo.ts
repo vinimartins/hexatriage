@@ -5,7 +5,8 @@ import type { EstadoAlertasPort } from '../../core/ports/alertaPort';
 
 export class EstadoArquivo implements EstadoAlertasPort {
   private cache: Record<string, string> | undefined;
-  constructor(private readonly caminho: string) {}
+  /** `retencaoDias`: chaves mais antigas saem na próxima escrita (a chave já leva o dia). */
+  constructor(private readonly caminho: string, private readonly retencaoDias = 30) {}
 
   private async carregar(): Promise<Record<string, string>> {
     if (this.cache) return this.cache;
@@ -18,7 +19,7 @@ export class EstadoArquivo implements EstadoAlertasPort {
   }
 
   async jaVisto(chaveDedupe: string): Promise<boolean> {
-    return chaveDedupe in (await this.carregar());
+    return Object.hasOwn(await this.carregar(), chaveDedupe);
   }
 
   async registrar(chaveDedupe: string, em: string): Promise<void> {
@@ -30,6 +31,10 @@ export class EstadoArquivo implements EstadoAlertasPort {
     if (!chavesDedupe.length) return;
     const estado = await this.carregar();
     for (const chave of chavesDedupe) estado[chave] = em;
+    const limite = Date.parse(em) - this.retencaoDias * 86_400_000;
+    for (const [chave, quando] of Object.entries(estado)) {
+      if (Date.parse(quando) < limite) delete estado[chave];
+    }
     await mkdir(dirname(this.caminho), { recursive: true });
     const temporario = `${this.caminho}.tmp`;
     await writeFile(temporario, JSON.stringify(estado, null, 2));

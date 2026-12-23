@@ -29,7 +29,7 @@ const COM_APROVACAO: Record<string, string> = {
 };
 
 export function nivelDaAcao(acao: string): AcaoDecidida {
-  if (acao in AUTOMATICAS) return { acao, nivel: 'automatica-segura', motivo: AUTOMATICAS[acao] };
+  if (Object.hasOwn(AUTOMATICAS, acao)) return { acao, nivel: 'automatica-segura', motivo: AUTOMATICAS[acao] };
   if (acao in COM_APROVACAO) return { acao, nivel: 'com-aprovacao', motivo: COM_APROVACAO[acao] };
   // Ação desconhecida nunca roda sozinha: gate fechado por padrão.
   return { acao, nivel: 'com-aprovacao', motivo: 'ação não catalogada: exige aprovação até ser classificada' };

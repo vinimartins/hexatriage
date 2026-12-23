@@ -58,3 +58,10 @@ test('cursor: linhas inválidas contam no máximo e o cursor passa por elas', as
   await fonte.confirmar();
   assert.deepEqual((await new SpoolEmailAlertSource(spool, `${spool}.cursor`, 2).buscarNovos()).map((e) => e.assunto), ['b']);
 });
+
+test('spool repassa o Authentication-Results quando o conector o entrega', async () => {
+  const { parseEmailDeAlerta } = await import('./spoolEmailAlertSource');
+  const base = { remetente: 'noreply@notify.cloudflare.com', assunto: 'a', corpoTexto: 'b', recebidoEm: '2026-12-22T21:21:56Z' };
+  assert.equal(parseEmailDeAlerta(JSON.stringify({ ...base, autenticacao: 'dkim=pass' }))?.autenticacao, 'dkim=pass');
+  assert.equal(parseEmailDeAlerta(JSON.stringify(base))?.autenticacao, undefined);
+});

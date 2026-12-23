@@ -33,6 +33,7 @@ export function parseEmailDeAlerta(json: string): EmailDeAlerta | undefined {
     assunto: r.assunto.slice(0, 500),
     corpoTexto: r.corpoTexto.slice(0, 20_000),
     recebidoEm: r.recebidoEm,
+    ...(typeof r.autenticacao === 'string' ? { autenticacao: r.autenticacao.slice(0, 2000) } : {}),
   };
 }
 

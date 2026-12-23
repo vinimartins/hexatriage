@@ -26,12 +26,15 @@ export function extrairAlertas(jsonConector: string): EmailDeAlerta[] {
   let parsed: { messages?: MensagemOutlook[] };
   try { parsed = JSON.parse(jsonConector) as typeof parsed; } catch { return []; }
   return (parsed.messages ?? [])
-    .filter((m) => m.from && remetenteCloudflare(m.from))
+    // Sem data válida, descarta: inventar "agora" mudaria a chave de dedupe
+    // a cada coleta (alerta repetido) e o spool recusaria a linha de todo jeito.
+    .filter((m) => m.from && remetenteCloudflare(m.from)
+      && typeof m.message_received_at?.utc === 'string' && !Number.isNaN(Date.parse(m.message_received_at.utc)))
     .map((m) => ({
       remetente: (m.from!.match(/<([^>]+)>/)?.[1] ?? m.from!).trim(),
       assunto: redigir(m.subject ?? ''),
       corpoTexto: redigir(m.preview ?? ''),
-      recebidoEm: m.message_received_at?.utc ?? new Date().toISOString(),
+      recebidoEm: m.message_received_at!.utc!,
     }));
 }
 

@@ -48,3 +48,20 @@ test('dedupe: repetidos do mesmo limiar no dia viram um só', () => {
   assert.equal(resultado.length, 2);
   assert.deepEqual(resultado.map((a) => a.severidade), ['aviso', 'critico']);
 });
+
+test('autenticação do remetente: reprovada descarta, aprovada verifica, ausente marca não verificado', () => {
+  const triar = triarEmailDeAlerta;
+  const base = {
+    remetente: 'noreply@notify.cloudflare.com',
+    assunto: 'Limite diário de solicitações do Workers excedido',
+    corpoTexto: 'Sua conta excedeu o limite diário de 100 mil solicitações para Workers.',
+    recebidoEm: '2026-12-22T21:21:56-03:00',
+  };
+  assert.equal(triar({ ...base, autenticacao: 'mx.example; spf=pass; dkim=fail header.d=cloudflare.com; dmarc=fail' }), undefined);
+  assert.equal(triar({ ...base, autenticacao: 'mx.example; spf=softfail; dkim=none' }), undefined);
+  assert.equal(triar({ ...base, autenticacao: 'mx.example; spf=pass; dkim=pass header.d=notify.cloudflare.com; dmarc=pass' })?.remetenteVerificado, true);
+  assert.equal(triar({ ...base, autenticacao: 'mx.example; spf=pass; dkim=none' })?.remetenteVerificado, false);
+  const semCabecalho = triar(base)!;
+  assert.equal(semCabecalho.remetenteVerificado, false);
+  assert.match(semCabecalho.resumo, /remetente não verificado/i);
+});

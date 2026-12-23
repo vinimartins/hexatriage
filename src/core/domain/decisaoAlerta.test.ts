@@ -21,3 +21,9 @@ test('ação desconhecida nunca roda sozinha (gate fechado)', () => {
   assert.equal(nivelDaAcao('apagar-tudo').nivel, 'com-aprovacao');
   assert.equal(nivelDaAcao('contratar-plano-pago').nivel, 'com-aprovacao');
 });
+
+test('chave herdada do protótipo não vira ação automática', () => {
+  for (const acao of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) {
+    assert.equal(nivelDaAcao(acao).nivel, 'com-aprovacao', acao);
+  }
+});

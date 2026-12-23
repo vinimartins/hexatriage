@@ -18,14 +18,17 @@ import { BuscaMissoesGithub } from '../src/adapters/email/buscaMissoesGithub';
 import { MedidorArquivo } from '../src/adapters/email/medidorArquivo';
 import { executarCiclo } from '../src/core/usecases/servicoAlertas';
 import type { MissaoCandidata } from '../src/core/domain/correlacaoMissao';
+import { lerArgumento } from './args';
 
 const arg = (nome: string) => {
-  const i = process.argv.indexOf(nome);
-  return i >= 0 ? process.argv[i + 1] : undefined;
+  try { return lerArgumento(process.argv, nome); }
+  catch (erro) { console.error(`erro: ${(erro as Error).message}`); process.exit(2); }
 };
 const spool = arg('--spool') ?? 'alertas-spool.jsonl';
 const estado = arg('--estado') ?? 'alertas-estado.json';
 const smith = arg('--smith') ?? 'smith-intencoes.jsonl';
+const repo = arg('--repo');
+const medicao = arg('--medicao');
 
 if (process.argv.includes('--coletar')) {
   const stdin = await new Promise<string>((resolve) => {
@@ -47,10 +50,8 @@ if (caminhoCandidatas) {
 const resultado = await executarCiclo({
   fonte: new SpoolEmailAlertSource(spool),
   estado: new EstadoArquivo(estado),
-  buscaMissoes: arg('--repo')
-    ? new BuscaMissoesGithub(arg('--repo')!)
-    : { buscarCandidatas: async () => candidatas },
-  medidor: arg('--medicao') ? new MedidorArquivo(arg('--medicao')!) : undefined,
+  buscaMissoes: repo ? new BuscaMissoesGithub(repo) : { buscarCandidatas: async () => candidatas },
+  medidor: medicao ? new MedidorArquivo(medicao) : undefined,
   enriquecedor: new EnriquecedorByok(),
   smith: new SmithRegistro(smith),
 });
