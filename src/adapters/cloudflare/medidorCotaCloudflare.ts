@@ -66,7 +66,10 @@ export class MedidorCotaCloudflare implements FonteTriadaPort, MedidorPort {
       const seguro = (this.token.length >= 8 ? detalhe.replaceAll(this.token, '***') : detalhe).slice(0, 300);
       throw new Error(`GraphQL da Cloudflare recusou a medição (HTTP ${resposta.status}${seguro ? `, ${seguro}` : ''}); sem retry neste ciclo.`);
     }
-    const { total, maiores } = resumirConsumo(corpo.data?.viewer?.accounts?.[0]);
+    const conta = corpo.data?.viewer?.accounts?.[0];
+    // Sem a conta na resposta não há medição: zero aqui seria falso verde.
+    if (!conta) throw new Error('GraphQL da Cloudflare: conta não encontrada na resposta; conferir CLOUDFLARE_ACCOUNT_ID e o escopo do token.');
+    const { total, maiores } = resumirConsumo(conta);
     return { total, maiores, limite: this.opcoes.limite ?? LIMITE_DIARIO_FREE, medidoEm: agora.toISOString() };
   }
 

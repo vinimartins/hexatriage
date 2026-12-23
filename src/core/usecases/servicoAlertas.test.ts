@@ -145,3 +145,36 @@ test('consumo conta as consultas das fontes triadas, inclusive em ciclo sem novi
   assert.equal(consultas, 1);
   assert.equal(r.consumo.consultasFontes, 1);
 });
+
+test('regressão: medição que falha avisa a dona uma vez por dia, não fica cega em silêncio', async () => {
+  const estado = new Map<string, string>();
+  const cego = (dia: string) => ({
+    ...deps(estado),
+    fonte: { buscarNovos: async () => [] },
+    fontesTriadas: [{ buscarAlertas: async () => { throw new Error('token recusado (HTTP 400)'); } }],
+    agora: () => `${dia}T14:00:00Z`,
+  });
+  const r1 = await executarCiclo(cego('2026-12-23'));
+  assert.match(r1.checkpoint ?? '', /MONITORAMENTO FALHOU.*token recusado/);
+  assert.equal((await executarCiclo(cego('2026-12-23'))).checkpoint, undefined);
+  assert.match((await executarCiclo(cego('2026-12-24'))).checkpoint ?? '', /MONITORAMENTO FALHOU/);
+});
+
+test('regressão: busca de missões fora do ar não segura o alerta crítico nem prepara missão duplicada', async () => {
+  const estado = new Map<string, string>();
+  let preparadas = 0;
+  let buscas = 0;
+  const r = await executarCiclo({
+    ...deps(estado),
+    fonte: { buscarNovos: async () => [emailAviso, email] },
+    buscaMissoes: { buscarCandidatas: async () => { buscas++; throw new Error('Busca de missões recusada (HTTP 401)'); } },
+    smith: { prepararMissao: async () => { preparadas++; return { registrado: 'x', escritaExecutada: false }; } },
+  });
+  assert.equal(r.novos.length, 2);
+  assert.match(r.checkpoint ?? '', /CRITICO/);
+  assert.match(r.checkpoint ?? '', /correlação indisponível/);
+  assert.equal(r.falhaBusca, 'Busca de missões recusada (HTTP 401)');
+  assert.equal(preparadas, 0);
+  assert.equal(buscas, 1);
+  assert.equal(estado.size, 2);
+});
