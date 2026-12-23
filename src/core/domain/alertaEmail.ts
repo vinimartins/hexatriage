@@ -70,6 +70,13 @@ function limite(texto: string): number | undefined {
   return m[2] ? base * 1000 : base;
 }
 
+/** Ações da cota diária de Workers — as mesmas para e-mail e medição por API. */
+export function acoesDaCotaWorkers(excedido: boolean): string[] {
+  return excedido
+    ? ['medir-invocacoes-por-api', 'nao-sondar-em-rajada', 'subir-contingencia-fora-da-cota', 'aguardar-reset-e-remedir']
+    : ['medir-invocacoes-por-api', 'nao-sondar-em-rajada', 'identificar-maior-consumidor', 'preparar-contingencia'];
+}
+
 /** Classifica um e-mail; `undefined` quando não é alerta conhecido. */
 export function triarEmailDeAlerta(email: EmailDeAlerta): AlertaTriado | undefined {
   const texto = `${email.assunto}\n${email.corpoTexto}`;
@@ -87,19 +94,7 @@ export function triarEmailDeAlerta(email: EmailDeAlerta): AlertaTriado | undefin
   const limiar = excedido ? 'excedido' : pct !== undefined ? `${pct}%` : 'sem-percentual';
   const dia = email.recebidoEm.slice(0, 10);
 
-  const acoes = excedido
-    ? [
-        'medir-invocacoes-por-api',
-        'nao-sondar-em-rajada',
-        'subir-contingencia-fora-da-cota',
-        'aguardar-reset-e-remedir',
-      ]
-    : [
-        'medir-invocacoes-por-api',
-        'nao-sondar-em-rajada',
-        'identificar-maior-consumidor',
-        'preparar-contingencia',
-      ];
+  const acoes = acoesDaCotaWorkers(excedido);
 
   return {
     chaveDedupe: `cloudflare:workers-cota-diaria:${limiar}:${dia}`,

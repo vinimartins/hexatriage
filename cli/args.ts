@@ -25,3 +25,19 @@ export function configGraph(argv: string[], env: Record<string, string | undefin
       ?? `${env.HOME ?? '.'}/.config/hexatriage/graph-token.json`,
   };
 }
+
+export interface ConfigCota { token: string; accountId: string; limite: number }
+
+/**
+ * Medição da cota pela API (mesmas variáveis do quota:usage do
+ * sistema-aeepet): token com Account Analytics Read e o ID da conta.
+ * CLOUDFLARE_LIMITE_DIARIO muda o limite (padrão: 100 mil do plano Free).
+ */
+export function configCota(env: Record<string, string | undefined>): ConfigCota {
+  const token = env.CLOUDFLARE_WORKERS_API_TOKEN?.trim();
+  if (!token) throw new Error('defina CLOUDFLARE_WORKERS_API_TOKEN (Account Analytics Read)');
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  if (!accountId) throw new Error('defina CLOUDFLARE_ACCOUNT_ID');
+  const limite = Number(env.CLOUDFLARE_LIMITE_DIARIO ?? 100_000);
+  return { token, accountId, limite: Number.isFinite(limite) && limite > 0 ? limite : 100_000 };
+}

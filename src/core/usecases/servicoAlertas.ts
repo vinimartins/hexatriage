@@ -8,12 +8,12 @@
 // no alerta mais severo, o estado grava o lote inteiro numa escrita e o
 // cursor da fonte só avança com o ciclo confirmado. Sem novidade, o ciclo
 // não chama GitHub, medidor nem modelo.
-import { triarCaixa, type AlertaTriado, type Severidade } from '../domain/alertaEmail';
+import { deduplicarAlertas, triarCaixa, type AlertaTriado, type Severidade } from '../domain/alertaEmail';
 import { avaliar, termosDoServico, type MissaoCandidata, type Veredito } from '../domain/correlacaoMissao';
 import { planejar, type PlanoDeAcao } from '../domain/decisaoAlerta';
 import type {
   BuscaMissoesPort, EnriquecedorPort, EstadoAlertasPort,
-  FonteDeAlertasPort, MedidorPort, SmithPort,
+  FonteDeAlertasPort, FonteTriadaPort, MedidorPort, SmithPort,
 } from '../ports/alertaPort';
 
 /** Chamadas externas do ciclo — prova do orçamento, sem percentual inventado. */
@@ -47,10 +47,14 @@ export interface ResultadoCiclo {
   orcamentoReqDia: typeof ORCAMENTO_REQ_DIA;
   /** Checkpoint para a dona só quando há crítico/aprovação pendente. */
   checkpoint?: string;
+  /** Fontes triadas que falharam neste ciclo (o resto do ciclo seguiu). */
+  falhasFontes?: string[];
 }
 
 export interface DependenciasServico {
   fonte: FonteDeAlertasPort;
+  /** Fontes que já entregam alertas triados (ex.: medição da cota por API). */
+  fontesTriadas?: FonteTriadaPort[];
   estado: EstadoAlertasPort;
   buscaMissoes?: BuscaMissoesPort;
   enriquecedor?: EnriquecedorPort;
@@ -64,7 +68,14 @@ const PESO: Record<Severidade, number> = { info: 0, aviso: 1, critico: 2 };
 export async function executarCiclo(deps: DependenciasServico): Promise<ResultadoCiclo> {
   const agora = deps.agora ?? (() => new Date().toISOString());
   const consumo: ConsumoCiclo = { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 };
-  const alertas = triarCaixa(await deps.fonte.buscarNovos());
+  const triados: AlertaTriado[] = [];
+  const falhasFontes: string[] = [];
+  for (const fonte of deps.fontesTriadas ?? []) {
+    try { triados.push(...(await fonte.buscarAlertas())); }
+    catch (erro) { falhasFontes.push((erro as Error).message.slice(0, 300)); }
+  }
+  // Mesma chave (limiar + dia) de e-mail e medição = um alerta só, o mais severo.
+  const alertas = deduplicarAlertas([...triarCaixa(await deps.fonte.buscarNovos()), ...triados]);
 
   // Dedupe antes do trabalho caro: duplicado não busca, mede nem enriquece.
   const pendentes: AlertaTriado[] = [];
@@ -139,5 +150,8 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
       ).join('\n')
     : undefined;
 
-  return { novos, duplicadosIgnorados, consumo, orcamentoReqDia: ORCAMENTO_REQ_DIA, checkpoint };
+  return {
+    novos, duplicadosIgnorados, consumo, orcamentoReqDia: ORCAMENTO_REQ_DIA, checkpoint,
+    ...(falhasFontes.length ? { falhasFontes } : {}),
+  };
 }

@@ -20,6 +20,14 @@ import type { AlertaTriado } from '../domain/alertaEmail';
 import type { MissaoCandidata, Veredito } from '../domain/correlacaoMissao';
 import type { PlanoDeAcao } from '../domain/decisaoAlerta';
 
+/**
+ * Fonte que já entrega alertas triados, sem e-mail no meio (ex.: medição
+ * da cota pela API da Cloudflare). Falha de uma fonte não derruba o ciclo.
+ */
+export interface FonteTriadaPort {
+  buscarAlertas(): Promise<AlertaTriado[]>;
+}
+
 /** Dedupe/cursor persistentes entre execuções do serviço. */
 export interface EstadoAlertasPort {
   jaVisto(chaveDedupe: string): Promise<boolean>;

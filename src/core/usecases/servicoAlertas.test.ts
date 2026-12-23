@@ -112,3 +112,28 @@ test('eficiência: ciclo sem novidade não chama GitHub, medidor nem BYOK', asyn
   assert.equal(chamadas, 0);
   assert.deepEqual(r.consumo, { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 });
 });
+
+test('fonte medida pela API entra no ciclo e une com o e-mail do mesmo limiar/dia', async () => {
+  const d = {
+    ...deps(),
+    fontesTriadas: [{
+      buscarAlertas: async () => {
+        const { triarMedicaoDeCota } = await import('../domain/cotaMedida');
+        return [triarMedicaoDeCota({ total: 100_200, limite: 100_000, medidoEm: '2026-12-23T00:30:00Z', maiores: [] })!];
+      },
+    }],
+  };
+  const r = await executarCiclo(d);
+  // e-mail (recebido 2026-12-22 local) e medição (2026-12-23 UTC) são dias distintos: dois alertas
+  assert.equal(r.novos.length, 2);
+  assert.ok(r.novos.some((n) => n.alerta.remetenteVerificado));
+});
+
+test('falha de uma fonte medida não derruba o ciclo: e-mail segue e a falha é relatada', async () => {
+  const r = await executarCiclo({
+    ...deps(),
+    fontesTriadas: [{ buscarAlertas: async () => { throw new Error('GraphQL fora (HTTP 503)'); } }],
+  });
+  assert.equal(r.novos.length, 1);
+  assert.deepEqual(r.falhasFontes, ['GraphQL fora (HTTP 503)']);
+});

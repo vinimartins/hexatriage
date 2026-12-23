@@ -20,3 +20,11 @@ test('config do Graph: client id obrigatório, tenant e caminho do token com pad
   const custom = configGraph(['--graph-token', '/seguro/t.json'], { GRAPH_CLIENT_ID: 'c', GRAPH_TENANT: 'consumers', HOME: '/home/u' });
   assert.deepEqual(custom, { clientId: 'c', tenant: 'consumers', caminhoToken: '/seguro/t.json' });
 });
+
+test('config da medição de cota: token e conta obrigatórios, limite padrão do plano Free', async () => {
+  const { configCota } = await import('./args');
+  assert.throws(() => configCota({}), /CLOUDFLARE_WORKERS_API_TOKEN/);
+  assert.throws(() => configCota({ CLOUDFLARE_WORKERS_API_TOKEN: 't' }), /CLOUDFLARE_ACCOUNT_ID/);
+  assert.deepEqual(configCota({ CLOUDFLARE_WORKERS_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'c' }), { token: 't', accountId: 'c', limite: 100_000 });
+  assert.equal(configCota({ CLOUDFLARE_WORKERS_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'c', CLOUDFLARE_LIMITE_DIARIO: '10000000' }).limite, 10_000_000);
+});

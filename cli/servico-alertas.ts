@@ -4,6 +4,9 @@
 //     --spool <spool.jsonl> --estado <estado.json> --smith <registro.jsonl> \
 //     [--candidatas <missoes.json>] [--coletar]
 // --coletar lê o JSON do conector Outlook do stdin e deposita no spool.
+// --medir-cota mede a cota diária pela GraphQL Analytics API da Cloudflare
+// (CLOUDFLARE_WORKERS_API_TOKEN + CLOUDFLARE_ACCOUNT_ID): alerta em 75%, 90%
+// e excedido antes do e-mail, com fonte autenticada; 1 consulta por ciclo.
 // --graph coleta direto do Microsoft Graph (coletor próprio, com os
 // cabeçalhos de autenticação) e deposita no spool; exige GRAPH_CLIENT_ID e
 // um graph-login prévio (docs/coletor-graph.md). [--graph-horas 48]
@@ -23,7 +26,8 @@ import { BuscaMissoesGithub } from '../src/adapters/email/buscaMissoesGithub';
 import { MedidorArquivo } from '../src/adapters/email/medidorArquivo';
 import { executarCiclo } from '../src/core/usecases/servicoAlertas';
 import type { MissaoCandidata } from '../src/core/domain/correlacaoMissao';
-import { configGraph, lerArgumento } from './args';
+import { configCota, configGraph, lerArgumento } from './args';
+import { MedidorCotaCloudflare } from '../src/adapters/cloudflare/medidorCotaCloudflare';
 import { ColetorGraph } from '../src/adapters/email/coletorGraph';
 import { TokenGraphArquivo } from '../src/adapters/email/graphToken';
 
@@ -70,13 +74,23 @@ if (caminhoCandidatas) {
   catch { console.error(`aviso: candidatas ilegíveis em ${caminhoCandidatas}; seguindo sem correlação`); }
 }
 
+let medidorCota: MedidorCotaCloudflare | undefined;
+if (process.argv.includes('--medir-cota')) {
+  try {
+    const cota = configCota(process.env);
+    medidorCota = new MedidorCotaCloudflare(cota.token, cota.accountId, undefined, { limite: cota.limite });
+  } catch (erro) { console.error(`erro: ${(erro as Error).message}`); process.exit(2); }
+}
+
 const resultado = await executarCiclo({
   fonte: new SpoolEmailAlertSource(spool),
   estado: new EstadoArquivo(estado),
   buscaMissoes: repo ? new BuscaMissoesGithub(repo) : { buscarCandidatas: async () => candidatas },
-  medidor: medicao ? new MedidorArquivo(medicao) : undefined,
+  fontesTriadas: medidorCota ? [medidorCota] : [],
+  medidor: medicao ? new MedidorArquivo(medicao) : medidorCota,
   enriquecedor: new EnriquecedorByok(),
   smith: new SmithRegistro(smith),
 });
 console.log(JSON.stringify(resultado, null, 2));
+if (resultado.falhasFontes?.length) console.error(`AVISO: fonte(s) falharam: ${resultado.falhasFontes.join(' | ')}`);
 if (resultado.checkpoint) console.error(`CHECKPOINT:\n${resultado.checkpoint}`);
