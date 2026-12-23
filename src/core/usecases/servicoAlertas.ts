@@ -2,13 +2,36 @@
 // estado persistente, avalia problema + correlação com missão antiga,
 // planeja com gates, executa só ações seguras (medir/reportar), prepara
 // SMITH quando pertinente e só notifica a dona quando importa.
-import { triarCaixa, type AlertaTriado } from '../domain/alertaEmail';
-import { avaliar, termosDoServico, type Veredito } from '../domain/correlacaoMissao';
+//
+// Eficiência (orçamento por ciclo, não por alerta): candidatas e medição
+// são cacheadas por serviço dentro do ciclo, o enriquecimento BYOK roda só
+// no alerta mais severo, o estado grava o lote inteiro numa escrita e o
+// cursor da fonte só avança com o ciclo confirmado. Sem novidade, o ciclo
+// não chama GitHub, medidor nem modelo.
+import { triarCaixa, type AlertaTriado, type Severidade } from '../domain/alertaEmail';
+import { avaliar, termosDoServico, type MissaoCandidata, type Veredito } from '../domain/correlacaoMissao';
 import { planejar, type PlanoDeAcao } from '../domain/decisaoAlerta';
 import type {
   BuscaMissoesPort, EnriquecedorPort, EstadoAlertasPort,
   FonteDeAlertasPort, MedidorPort, SmithPort,
 } from '../ports/alertaPort';
+
+/** Chamadas externas do ciclo — prova do orçamento, sem percentual inventado. */
+export interface ConsumoCiclo {
+  buscasGithub: number;
+  medicoes: number;
+  enriquecimentos: number;
+  escritasEstado: number;
+}
+
+/** Teto declarado: cron 1h ⇒ Outlook 24/dia; o resto só com alerta novo. */
+export const ORCAMENTO_REQ_DIA = {
+  outlook: 24,
+  github: '≤ 1 por serviço com alerta novo por ciclo',
+  medidor: '≤ 1 por serviço com alerta novo por ciclo',
+  byok: '≤ 1 por ciclo com novidade',
+  estado: '1 escrita por ciclo com novidade',
+} as const;
 
 export interface ResultadoCiclo {
   novos: Array<{
@@ -20,6 +43,8 @@ export interface ResultadoCiclo {
     smith?: { registrado: string; escritaExecutada: boolean };
   }>;
   duplicadosIgnorados: number;
+  consumo: ConsumoCiclo;
+  orcamentoReqDia: typeof ORCAMENTO_REQ_DIA;
   /** Checkpoint para a dona só quando há crítico/aprovação pendente. */
   checkpoint?: string;
 }
@@ -34,27 +59,75 @@ export interface DependenciasServico {
   agora?: () => string;
 }
 
+const PESO: Record<Severidade, number> = { info: 0, aviso: 1, critico: 2 };
+
 export async function executarCiclo(deps: DependenciasServico): Promise<ResultadoCiclo> {
   const agora = deps.agora ?? (() => new Date().toISOString());
+  const consumo: ConsumoCiclo = { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 };
   const alertas = triarCaixa(await deps.fonte.buscarNovos());
-  const novos: ResultadoCiclo['novos'] = [];
+
+  // Dedupe antes do trabalho caro: duplicado não busca, mede nem enriquece.
+  const pendentes: AlertaTriado[] = [];
   let duplicadosIgnorados = 0;
-
   for (const alerta of alertas) {
-    if (await deps.estado.jaVisto(alerta.chaveDedupe)) { duplicadosIgnorados++; continue; }
-
-    const candidatas = deps.buscaMissoes ? await deps.buscaMissoes.buscarCandidatas(termosDoServico(alerta.servico)) : [];
-    const veredito = avaliar(alerta, candidatas);
-    const plano = planejar(alerta);
-    const medicao = deps.medidor && plano.automaticas.some((a) => a.acao === 'medir-invocacoes-por-api')
-      ? await deps.medidor.medir(alerta) : undefined;
-    const enriquecimento = deps.enriquecedor ? await deps.enriquecedor.enriquecer(alerta) : undefined;
-    const smith = deps.smith && veredito.conectarSmith
-      ? await deps.smith.prepararMissao(alerta, veredito, plano) : undefined;
-    // Registra só depois de processar: falha no meio não perde o alerta.
-    await deps.estado.registrar(alerta.chaveDedupe, agora());
-    novos.push({ alerta, veredito, plano, medicao, enriquecimento, smith });
+    if (await deps.estado.jaVisto(alerta.chaveDedupe)) duplicadosIgnorados++;
+    else pendentes.push(alerta);
   }
+  // BYOK: só o mais severo do ciclo (primeiro, em empate).
+  const maisSevero = pendentes.reduce<AlertaTriado | undefined>(
+    (max, a) => (!max || PESO[a.severidade] > PESO[max.severidade] ? a : max), undefined);
+
+  const candidatasPorServico = new Map<string, MissaoCandidata[]>();
+  const medicaoPorServico = new Map<string, string>();
+  const novos: ResultadoCiclo['novos'] = [];
+  const concluidos: string[] = [];
+
+  const gravarLote = async () => {
+    if (!concluidos.length) return;
+    if (deps.estado.registrarVarios) {
+      await deps.estado.registrarVarios(concluidos, agora());
+      consumo.escritasEstado++;
+    } else {
+      for (const chave of concluidos) { await deps.estado.registrar(chave, agora()); consumo.escritasEstado++; }
+    }
+    concluidos.length = 0;
+  };
+
+  try {
+    for (const alerta of pendentes) {
+      let candidatas = candidatasPorServico.get(alerta.servico);
+      if (!candidatas) {
+        candidatas = deps.buscaMissoes
+          ? await deps.buscaMissoes.buscarCandidatas(termosDoServico(alerta.servico)) : [];
+        if (deps.buscaMissoes) consumo.buscasGithub++;
+        candidatasPorServico.set(alerta.servico, candidatas);
+      }
+      const veredito = avaliar(alerta, candidatas);
+      const plano = planejar(alerta);
+
+      let medicao = medicaoPorServico.get(alerta.servico);
+      if (!medicao && deps.medidor && plano.automaticas.some((a) => a.acao === 'medir-invocacoes-por-api')) {
+        medicao = await deps.medidor.medir(alerta);
+        consumo.medicoes++;
+        medicaoPorServico.set(alerta.servico, medicao);
+      }
+      const enriquecimento = deps.enriquecedor && alerta === maisSevero
+        ? await deps.enriquecedor.enriquecer(alerta) : undefined;
+      if (enriquecimento !== undefined) consumo.enriquecimentos++;
+
+      const smith = deps.smith && veredito.conectarSmith
+        ? await deps.smith.prepararMissao(alerta, veredito, plano) : undefined;
+      // Concluído em memória; a escrita é o lote ao fim (falha grava os
+      // concluídos numa escrita e relança — nenhum alerta se perde).
+      concluidos.push(alerta.chaveDedupe);
+      novos.push({ alerta, veredito, plano, medicao, enriquecimento, smith });
+    }
+  } catch (erro) {
+    await gravarLote();
+    throw erro;
+  }
+  await gravarLote();
+  await deps.fonte.confirmar?.();
 
   const importa = novos.filter((n) => n.plano.notificarDona);
   const checkpoint = importa.length
@@ -66,5 +139,5 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
       ).join('\n')
     : undefined;
 
-  return { novos, duplicadosIgnorados, checkpoint };
+  return { novos, duplicadosIgnorados, consumo, orcamentoReqDia: ORCAMENTO_REQ_DIA, checkpoint };
 }

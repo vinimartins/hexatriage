@@ -61,3 +61,54 @@ test('regressão: falha ao medir não registra dedupe (alerta não se perde)', a
   await assert.rejects(() => executarCiclo(d));
   assert.equal(estado.size, 0);
 });
+
+const emailAviso = {
+  remetente: 'noreply@notify.cloudflare.com',
+  assunto: '[Alerta] O uso diário de solicitações do Workers está em 75%',
+  corpoTexto: 'Sua conta atingiu 75% do limite diário de 100 mil solicitações para Workers.',
+  recebidoEm: '2026-12-22T21:20:57-03:00',
+};
+
+test('eficiência: 75%+excedido mesmo serviço = 1 GitHub, 1 medição, 1 BYOK, 1 escrita', async () => {
+  const chamadas = { github: 0, medidor: 0, byok: 0, escritas: 0, confirmado: 0 };
+  const estado = new Map<string, string>();
+  const r = await executarCiclo({
+    fonte: {
+      buscarNovos: async () => [emailAviso, email],
+      confirmar: async () => { chamadas.confirmado++; },
+    },
+    estado: {
+      jaVisto: async (c: string) => estado.has(c),
+      registrar: async () => { chamadas.escritas++; },
+      registrarVarios: async (cs: string[], em: string) => {
+        chamadas.escritas++;
+        for (const c of cs) estado.set(c, em);
+      },
+    },
+    buscaMissoes: { buscarCandidatas: async () => { chamadas.github++; return []; } },
+    medidor: { medir: async () => { chamadas.medidor++; return '5.138 invocações (API)'; } },
+    enriquecedor: { enriquecer: async (a) => { chamadas.byok++; return `nota:${a.severidade}`; } },
+    agora: () => '2026-12-23T14:00:00Z',
+  });
+  assert.equal(r.novos.length, 2);
+  assert.deepEqual(chamadas, { github: 1, medidor: 1, byok: 1, escritas: 1, confirmado: 1 });
+  assert.deepEqual(r.consumo, { buscasGithub: 1, medicoes: 1, enriquecimentos: 1, escritasEstado: 1 });
+  // BYOK só no mais severo (excedido/crítico), aviso sem enriquecimento.
+  const critico = r.novos.find((n) => n.alerta.severidade === 'critico');
+  const aviso = r.novos.find((n) => n.alerta.severidade === 'aviso');
+  assert.equal(critico?.enriquecimento, 'nota:critico');
+  assert.equal(aviso?.enriquecimento, undefined);
+  assert.equal(estado.size, 2);
+});
+
+test('eficiência: ciclo sem novidade não chama GitHub, medidor nem BYOK', async () => {
+  const estado = new Map<string, string>();
+  await executarCiclo(deps(estado));
+  let chamadas = 0;
+  const d = deps(estado);
+  d.buscaMissoes = { buscarCandidatas: async () => { chamadas++; return []; } };
+  d.medidor = { medir: async () => { chamadas++; return 'x'; } };
+  const r = await executarCiclo({ ...d, enriquecedor: { enriquecer: async () => { chamadas++; return 'x'; } } });
+  assert.equal(chamadas, 0);
+  assert.deepEqual(r.consumo, { buscasGithub: 0, medicoes: 0, enriquecimentos: 0, escritasEstado: 0 });
+});

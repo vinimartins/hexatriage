@@ -9,6 +9,11 @@ import type { EmailDeAlerta } from '../domain/alertaEmail';
 export interface FonteDeAlertasPort {
   /** Alertas novos desde o cursor; o adaptador guarda o cursor. */
   buscarNovos(): Promise<EmailDeAlerta[]>;
+  /**
+   * Confirma o ciclo concluído: só então o cursor avança. Sem confirmação
+   * (falha no meio), o próximo ciclo relê e o dedupe protege os concluídos.
+   */
+  confirmar?(): Promise<void>;
 }
 
 import type { AlertaTriado } from '../domain/alertaEmail';
@@ -19,6 +24,8 @@ import type { PlanoDeAcao } from '../domain/decisaoAlerta';
 export interface EstadoAlertasPort {
   jaVisto(chaveDedupe: string): Promise<boolean>;
   registrar(chaveDedupe: string, em: string): Promise<void>;
+  /** Lote do ciclo inteiro numa escrita só; ausência = registrar um a um. */
+  registrarVarios?(chavesDedupe: string[], em: string): Promise<void>;
 }
 
 /** Busca de missões/issues candidatas (GitHub): sequencial e espaçada. */

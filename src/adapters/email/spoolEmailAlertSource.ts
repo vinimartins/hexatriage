@@ -4,7 +4,8 @@
 // lê o spool. Nenhuma credencial de caixa vive aqui e nenhum link do corpo
 // é seguido.
 
-import { readFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { EmailDeAlerta, FonteDeAlertasPort } from '../../core/ports/alertaPort';
 
 const MAXIMO = 10_000;
@@ -36,19 +37,59 @@ export function parseEmailDeAlerta(json: string): EmailDeAlerta | undefined {
 }
 
 export class SpoolEmailAlertSource implements FonteDeAlertasPort {
-  constructor(private readonly caminho: string) {}
+  private pendente: { offset: number; tamanho: number; mtimeMs: number } | undefined;
+  constructor(
+    private readonly caminho: string,
+    private readonly caminhoCursor: string = `${caminho}.cursor`,
+  ) {}
 
-  async buscarNovos(): Promise<EmailDeAlerta[]> {
-    let conteudo: string;
+  private async cursorConfirmado(): Promise<{ offset: number; mtimeMs: number }> {
     try {
-      conteudo = await readFile(this.caminho, 'utf8');
-    } catch {
-      return [];
-    }
-    return conteudo
-      .split('\n')
-      .slice(0, MAXIMO)
-      .map((linha) => parseEmailDeAlerta(linha.trim()))
-      .filter((e): e is EmailDeAlerta => e !== undefined);
+      const c = JSON.parse(await readFile(this.caminhoCursor, 'utf8')) as { offset?: unknown; mtimeMs?: unknown };
+      return {
+        offset: Number.isInteger(c.offset) && (c.offset as number) > 0 ? (c.offset as number) : 0,
+        mtimeMs: typeof c.mtimeMs === 'number' ? c.mtimeMs : 0,
+      };
+    } catch { return { offset: 0, mtimeMs: 0 }; }
+  }
+
+  /**
+   * Cursor por offset de bytes: ciclo sem linha nova não reparseia o spool
+   * inteiro. Só lê até a última linha completa; o cursor só avança em
+   * `confirmar()` (ciclo concluído) — falha relê e o dedupe protege.
+   */
+  async buscarNovos(): Promise<EmailDeAlerta[]> {
+    let info: { size: number; mtimeMs: number };
+    try { info = await stat(this.caminho); } catch { return []; }
+    const tamanho = info.size;
+    const cursor = await this.cursorConfirmado();
+    let offset = cursor.offset;
+    // Rotação/truncamento: menor que o cursor, ou mesmo tamanho com mtime
+    // novo (reescrito) — relê do início; dedupe protege repetidos.
+    if (offset > tamanho || (offset === tamanho && offset > 0 && info.mtimeMs !== cursor.mtimeMs)) offset = 0;
+    if (offset === tamanho) { this.pendente = { offset, tamanho, mtimeMs: info.mtimeMs }; return []; }
+    const arquivo = await open(this.caminho, 'r');
+    try {
+      const buffer = Buffer.alloc(tamanho - offset);
+      await arquivo.read(buffer, 0, buffer.length, offset);
+      const texto = buffer.toString('utf8');
+      const ultimoFim = texto.lastIndexOf('\n');
+      if (ultimoFim < 0) { this.pendente = { offset, tamanho, mtimeMs: info.mtimeMs }; return []; }
+      this.pendente = { offset: offset + Buffer.byteLength(texto.slice(0, ultimoFim + 1), 'utf8'), tamanho, mtimeMs: info.mtimeMs };
+      return texto.slice(0, ultimoFim)
+        .split('\n')
+        .slice(0, MAXIMO)
+        .map((linha) => parseEmailDeAlerta(linha.trim()))
+        .filter((e): e is EmailDeAlerta => e !== undefined);
+    } finally { await arquivo.close(); }
+  }
+
+  async confirmar(): Promise<void> {
+    if (this.pendente === undefined) return;
+    await mkdir(dirname(this.caminhoCursor), { recursive: true });
+    const temporario = `${this.caminhoCursor}.tmp`;
+    await writeFile(temporario, JSON.stringify(this.pendente));
+    await rename(temporario, this.caminhoCursor); // escrita atômica
+    this.pendente = undefined;
   }
 }

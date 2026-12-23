@@ -22,8 +22,14 @@ export class EstadoArquivo implements EstadoAlertasPort {
   }
 
   async registrar(chaveDedupe: string, em: string): Promise<void> {
+    await this.registrarVarios([chaveDedupe], em);
+  }
+
+  /** Lote do ciclo inteiro numa única escrita atômica. */
+  async registrarVarios(chavesDedupe: string[], em: string): Promise<void> {
+    if (!chavesDedupe.length) return;
     const estado = await this.carregar();
-    estado[chaveDedupe] = em;
+    for (const chave of chavesDedupe) estado[chave] = em;
     await mkdir(dirname(this.caminho), { recursive: true });
     const temporario = `${this.caminho}.tmp`;
     await writeFile(temporario, JSON.stringify(estado, null, 2));
