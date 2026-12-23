@@ -4,6 +4,9 @@
 //     --spool <spool.jsonl> --estado <estado.json> --smith <registro.jsonl> \
 //     [--candidatas <missoes.json>] [--coletar]
 // --coletar lê o JSON do conector Outlook do stdin e deposita no spool.
+// --graph coleta direto do Microsoft Graph (coletor próprio, com os
+// cabeçalhos de autenticação) e deposita no spool; exige GRAPH_CLIENT_ID e
+// um graph-login prévio (docs/coletor-graph.md). [--graph-horas 48]
 // Para verificar o remetente, o conector deve incluir internetMessageHeaders
 // (Graph, com $select); sem isso o alerta entra como "não verificado".
 // Candidatas: JSON [{numero,titulo,estado,rotulos,url}] buscado de forma
@@ -20,7 +23,9 @@ import { BuscaMissoesGithub } from '../src/adapters/email/buscaMissoesGithub';
 import { MedidorArquivo } from '../src/adapters/email/medidorArquivo';
 import { executarCiclo } from '../src/core/usecases/servicoAlertas';
 import type { MissaoCandidata } from '../src/core/domain/correlacaoMissao';
-import { lerArgumento } from './args';
+import { configGraph, lerArgumento } from './args';
+import { ColetorGraph } from '../src/adapters/email/coletorGraph';
+import { TokenGraphArquivo } from '../src/adapters/email/graphToken';
 
 const arg = (nome: string) => {
   try { return lerArgumento(process.argv, nome); }
@@ -40,6 +45,22 @@ if (process.argv.includes('--coletar')) {
   });
   const depositados = await depositarNoSpool(spool, extrairAlertas(stdin));
   console.error(`coletor: ${depositados} alerta(s) novo(s) no spool`);
+}
+
+if (process.argv.includes('--graph')) {
+  let config;
+  try { config = configGraph(process.argv, process.env); }
+  catch (erro) { console.error(`erro: ${(erro as Error).message}`); process.exit(2); }
+  const horas = Number(arg('--graph-horas') ?? 48);
+  const token = new TokenGraphArquivo(config.caminhoToken, config.clientId, config.tenant);
+  try {
+    const emails = await new ColetorGraph(() => token.obter()).coletar(Number.isFinite(horas) && horas > 0 ? horas : 48);
+    const depositados = await depositarNoSpool(spool, emails);
+    console.error(`coletor Graph: ${depositados} alerta(s) novo(s) no spool`);
+  } catch (erro) {
+    console.error(`erro no coletor Graph: ${(erro as Error).message}`);
+    process.exit(1);
+  }
 }
 
 let candidatas: MissaoCandidata[] = [];

@@ -21,7 +21,7 @@ export function redigir(texto: string): string {
 
 interface CabecalhoInternet { name?: unknown; value?: unknown }
 
-interface MensagemOutlook {
+export interface MensagemOutlook {
   from?: string; subject?: string; preview?: string;
   message_received_at?: { utc?: string };
   /** Microsoft Graph `internetMessageHeaders` (só vem com $select). */
@@ -46,7 +46,12 @@ export function autenticacaoDosCabecalhos(m: MensagemOutlook): string | undefine
 export function extrairAlertas(jsonConector: string): EmailDeAlerta[] {
   let parsed: { messages?: MensagemOutlook[] };
   try { parsed = JSON.parse(jsonConector) as typeof parsed; } catch { return []; }
-  return (parsed.messages ?? [])
+  return extrairDeMensagens(parsed.messages ?? []);
+}
+
+/** Mesmo filtro/redação para qualquer origem (conector Outlook ou Graph). */
+export function extrairDeMensagens(mensagens: MensagemOutlook[]): EmailDeAlerta[] {
+  return mensagens
     // Sem data válida, descarta: inventar "agora" mudaria a chave de dedupe
     // a cada coleta (alerta repetido) e o spool recusaria a linha de todo jeito.
     .filter((m) => m.from && remetenteCloudflare(m.from)
