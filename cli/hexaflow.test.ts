@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const cliPath = fileURLToPath(new URL('./hexaflow.ts', import.meta.url));
-const tsxPath = fileURLToPath(new URL('../node_modules/tsx/dist/cli.mjs', import.meta.url));
+const tsxLoader = import.meta.resolve('tsx');
 
 function withTempRepo(run: (repoPath: string) => void): void {
   const repoPath = fs.mkdtempSync(path.join(os.tmpdir(), 'hexaflow-cli-test-'));
@@ -19,7 +19,7 @@ function withTempRepo(run: (repoPath: string) => void): void {
 }
 
 function runCli(cwd: string, ...args: string[]) {
-  return spawnSync(process.execPath, [tsxPath, cliPath, ...args], {
+  return spawnSync(process.execPath, ['--import', tsxLoader, cliPath, ...args], {
     cwd,
     encoding: 'utf8',
   });
