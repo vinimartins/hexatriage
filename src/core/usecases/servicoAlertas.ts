@@ -52,6 +52,8 @@ export interface ResultadoCiclo {
   checkpoint?: string;
   /** Fontes triadas que falharam neste ciclo (o resto do ciclo seguiu). */
   falhasFontes?: string[];
+  /** Busca de missões que falhou: o alerta sai mesmo assim, sem correlação. */
+  falhaBusca?: string;
 }
 
 export interface DependenciasServico {
@@ -96,6 +98,11 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
   const medicaoPorServico = new Map<string, string>();
   const novos: ResultadoCiclo['novos'] = [];
   const concluidos: string[] = [];
+  const falhasBusca = new Map<string, string>();
+
+  // Fonte que falha deixa a dona sem alerta: avisa uma vez por dia (UTC).
+  const chaveFalha = `hexatriage:fonte-falhou:${agora().slice(0, 10)}`;
+  const avisarFalha = falhasFontes.length > 0 && !(await deps.estado.jaVisto(chaveFalha));
 
   const gravarLote = async () => {
     if (!concluidos.length) return;
@@ -112,9 +119,13 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
     for (const alerta of pendentes) {
       let candidatas = candidatasPorServico.get(alerta.servico);
       if (!candidatas) {
-        candidatas = deps.buscaMissoes
-          ? await deps.buscaMissoes.buscarCandidatas(termosDoServico(alerta.servico)) : [];
-        if (deps.buscaMissoes) consumo.buscasGithub++;
+        candidatas = [];
+        if (deps.buscaMissoes) {
+          consumo.buscasGithub++;
+          // A correlação é acessória: GitHub fora não pode segurar o alerta.
+          try { candidatas = await deps.buscaMissoes.buscarCandidatas(termosDoServico(alerta.servico)); }
+          catch (erro) { falhasBusca.set(alerta.servico, (erro as Error).message.slice(0, 300)); }
+        }
         candidatasPorServico.set(alerta.servico, candidatas);
       }
       const veredito = avaliar(alerta, candidatas);
@@ -122,15 +133,18 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
 
       let medicao = medicaoPorServico.get(alerta.servico);
       if (!medicao && deps.medidor && plano.automaticas.some((a) => a.acao === 'medir-invocacoes-por-api')) {
-        medicao = await deps.medidor.medir(alerta);
         consumo.medicoes++;
+        // Também acessória: sem medição o alerta sai assim mesmo, marcado.
+        try { medicao = await deps.medidor.medir(alerta); }
+        catch (erro) { medicao = `medição indisponível (${(erro as Error).message.slice(0, 300)})`; }
         medicaoPorServico.set(alerta.servico, medicao);
       }
       const enriquecimento = deps.enriquecedor && alerta === maisSevero
         ? await deps.enriquecedor.enriquecer(alerta) : undefined;
       if (enriquecimento !== undefined) consumo.enriquecimentos++;
 
-      const smith = deps.smith && veredito.conectarSmith
+      // Sem correlação não dá para saber se já há missão: não prepara duplicata.
+      const smith = deps.smith && veredito.conectarSmith && !falhasBusca.has(alerta.servico)
         ? await deps.smith.prepararMissao(alerta, veredito, plano) : undefined;
       // Concluído em memória; a escrita é o lote ao fim (falha grava os
       // concluídos numa escrita e relança — nenhum alerta se perde).
@@ -141,21 +155,30 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
     await gravarLote();
     throw erro;
   }
+  // Só ao fim: exceção no meio do ciclo não pode consumir o aviso do dia.
+  if (avisarFalha) concluidos.push(chaveFalha);
   await gravarLote();
   await deps.fonte.confirmar?.();
 
   const importa = novos.filter((n) => n.plano.notificarDona);
-  const checkpoint = importa.length
-    ? importa.map((n) =>
-        `${n.alerta.severidade.toUpperCase()}: ${n.alerta.resumo} Veredito: ${n.veredito.motivo}.` +
-        (n.smith ? ` SMITH: ${n.smith.registrado}.` : '') +
-        (n.plano.aguardandoAprovacao.length
-          ? ` Aguardando aprovação: ${n.plano.aguardandoAprovacao.map((a) => a.acao).join(', ')}.` : ''),
-      ).join('\n')
-    : undefined;
+  const linhas = importa.map((n) => {
+    const falhaBusca = falhasBusca.get(n.alerta.servico);
+    return `${n.alerta.severidade.toUpperCase()}: ${n.alerta.resumo} ` +
+      (falhaBusca
+        ? `Veredito: correlação indisponível (${falhaBusca}); conferir missões abertas antes de criar outra.`
+        : `Veredito: ${n.veredito.motivo}.`) +
+      (n.smith ? ` SMITH: ${n.smith.registrado}.` : '') +
+      (n.plano.aguardandoAprovacao.length
+        ? ` Aguardando aprovação: ${n.plano.aguardandoAprovacao.map((a) => a.acao).join(', ')}.` : '');
+  });
+  if (avisarFalha) {
+    linhas.push(`MONITORAMENTO FALHOU: ${falhasFontes.join(' | ')} Sem medição, a cota pode estourar sem aviso; nova tentativa no próximo ciclo.`);
+  }
+  const checkpoint = linhas.length ? linhas.join('\n') : undefined;
 
   return {
     novos, duplicadosIgnorados, consumo, orcamentoReqDia: ORCAMENTO_REQ_DIA, checkpoint,
     ...(falhasFontes.length ? { falhasFontes } : {}),
+    ...(falhasBusca.size ? { falhaBusca: [...falhasBusca.values()].join(' | ') } : {}),
   };
 }

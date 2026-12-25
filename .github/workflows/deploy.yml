@@ -13,7 +13,7 @@ on:
 
 permissions:
   contents: read
-  deployments: write
+  deployments: read
 
 concurrency:
   group: deploy-producao
@@ -40,7 +40,17 @@ jobs:
             exit 0
           fi
           main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
-          ultimo=$(gh api "repos/$REPO/deployments?environment=production&per_page=20" --jq '[.[] | .sha] | first // ""')
+          # `environment: production` cria um registro mesmo quando o deploy falha:
+          # só conta como publicado o registro cujo status mais recente é success.
+          # (success anterior vira inactive, por isso o primeiro success é o atual.)
+          ultimo=""
+          for id in $(gh api "repos/$REPO/deployments?environment=production&per_page=20" --jq '.[].id'); do
+            estado=$(gh api "repos/$REPO/deployments/$id/statuses?per_page=1" --jq '.[0].state // ""')
+            if [ "$estado" = "success" ]; then
+              ultimo=$(gh api "repos/$REPO/deployments/$id" --jq '.sha')
+              break
+            fi
+          done
           echo "main=$main_sha ultimo_deploy=$ultimo"
           if [ "$main_sha" = "$ultimo" ] && [ "$EVENTO" = "schedule" ]; then
             echo "mudou=false" >> "$GITHUB_OUTPUT"
@@ -72,13 +82,5 @@ jobs:
           ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
           ACCESS_AUD: ${{ vars.ACCESS_AUD }}
         run: npm run deploy
-      - name: Registra o deploy na API de deployments
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          id=$(gh api -X POST "repos/$REPO/deployments" -f ref="$SHA" -f environment=production \
-            -f auto_merge=false -f transient_environment=false --jq '.id')
-          gh api -X POST "repos/$REPO/deployments/$id/statuses" -f state=success \
-            -f environment_url="https://github.com/$REPO" >/dev/null
+      # Sem registro manual: `environment: production` já cria o deployment e grava
+      # success ou failure conforme o resultado do job, que é o que o check lê.

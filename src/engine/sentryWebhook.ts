@@ -70,6 +70,7 @@ function normalizeFrameFilename(value: unknown): string | undefined {
     }
   }
   const normalized = filename.replace(/\\/g, '/');
+  if (normalized.startsWith('src/') && !normalized.includes('/src/')) return normalized;
   const sourceDirectory = normalized.lastIndexOf('/src/');
   if (sourceDirectory >= 0) return normalized.slice(sourceDirectory + 1);
   return path.posix.basename(normalized);

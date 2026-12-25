@@ -58,3 +58,8 @@ test('GraphQL com errors e status 200 também falha', async () => {
   const medidor = new MedidorCotaCloudflare('t', 'c', async () => new Response(JSON.stringify({ errors: [{ message: 'quota de analytics' }] }), { status: 200 }), { agora: AGORA });
   await assert.rejects(() => medidor.buscarAlertas(), /quota de analytics/);
 });
+
+test('regressão: resposta sem a conta é erro, não consumo zero', async () => {
+  const medidor = new MedidorCotaCloudflare('t', 'c', async () => new Response(JSON.stringify({ data: { viewer: { accounts: [] } } }), { status: 200 }), { agora: AGORA });
+  await assert.rejects(() => medidor.buscarAlertas(), /conta não encontrada/);
+});
