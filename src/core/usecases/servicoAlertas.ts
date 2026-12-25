@@ -98,7 +98,7 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
   const medicaoPorServico = new Map<string, string>();
   const novos: ResultadoCiclo['novos'] = [];
   const concluidos: string[] = [];
-  let falhaBusca: string | undefined;
+  const falhasBusca = new Map<string, string>();
 
   // Fonte que falha deixa a dona sem alerta: avisa uma vez por dia (UTC).
   const chaveFalha = `hexatriage:fonte-falhou:${agora().slice(0, 10)}`;
@@ -124,7 +124,7 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
           consumo.buscasGithub++;
           // A correlação é acessória: GitHub fora não pode segurar o alerta.
           try { candidatas = await deps.buscaMissoes.buscarCandidatas(termosDoServico(alerta.servico)); }
-          catch (erro) { falhaBusca = (erro as Error).message.slice(0, 300); }
+          catch (erro) { falhasBusca.set(alerta.servico, (erro as Error).message.slice(0, 300)); }
         }
         candidatasPorServico.set(alerta.servico, candidatas);
       }
@@ -133,8 +133,10 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
 
       let medicao = medicaoPorServico.get(alerta.servico);
       if (!medicao && deps.medidor && plano.automaticas.some((a) => a.acao === 'medir-invocacoes-por-api')) {
-        medicao = await deps.medidor.medir(alerta);
         consumo.medicoes++;
+        // Também acessória: sem medição o alerta sai assim mesmo, marcado.
+        try { medicao = await deps.medidor.medir(alerta); }
+        catch (erro) { medicao = `medição indisponível (${(erro as Error).message.slice(0, 300)})`; }
         medicaoPorServico.set(alerta.servico, medicao);
       }
       const enriquecimento = deps.enriquecedor && alerta === maisSevero
@@ -142,7 +144,7 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
       if (enriquecimento !== undefined) consumo.enriquecimentos++;
 
       // Sem correlação não dá para saber se já há missão: não prepara duplicata.
-      const smith = deps.smith && veredito.conectarSmith && !falhaBusca
+      const smith = deps.smith && veredito.conectarSmith && !falhasBusca.has(alerta.servico)
         ? await deps.smith.prepararMissao(alerta, veredito, plano) : undefined;
       // Concluído em memória; a escrita é o lote ao fim (falha grava os
       // concluídos numa escrita e relança — nenhum alerta se perde).
@@ -159,15 +161,16 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
   await deps.fonte.confirmar?.();
 
   const importa = novos.filter((n) => n.plano.notificarDona);
-  const linhas = importa.map((n) =>
-        `${n.alerta.severidade.toUpperCase()}: ${n.alerta.resumo} ` +
-        (falhaBusca
-          ? `Veredito: correlação indisponível (${falhaBusca}); conferir missões abertas antes de criar outra.`
-          : `Veredito: ${n.veredito.motivo}.`) +
-        (n.smith ? ` SMITH: ${n.smith.registrado}.` : '') +
-        (n.plano.aguardandoAprovacao.length
-          ? ` Aguardando aprovação: ${n.plano.aguardandoAprovacao.map((a) => a.acao).join(', ')}.` : ''),
-  );
+  const linhas = importa.map((n) => {
+    const falhaBusca = falhasBusca.get(n.alerta.servico);
+    return `${n.alerta.severidade.toUpperCase()}: ${n.alerta.resumo} ` +
+      (falhaBusca
+        ? `Veredito: correlação indisponível (${falhaBusca}); conferir missões abertas antes de criar outra.`
+        : `Veredito: ${n.veredito.motivo}.`) +
+      (n.smith ? ` SMITH: ${n.smith.registrado}.` : '') +
+      (n.plano.aguardandoAprovacao.length
+        ? ` Aguardando aprovação: ${n.plano.aguardandoAprovacao.map((a) => a.acao).join(', ')}.` : '');
+  });
   if (avisarFalha) {
     linhas.push(`MONITORAMENTO FALHOU: ${falhasFontes.join(' | ')} Sem medição, a cota pode estourar sem aviso; nova tentativa no próximo ciclo.`);
   }
@@ -176,6 +179,6 @@ export async function executarCiclo(deps: DependenciasServico): Promise<Resultad
   return {
     novos, duplicadosIgnorados, consumo, orcamentoReqDia: ORCAMENTO_REQ_DIA, checkpoint,
     ...(falhasFontes.length ? { falhasFontes } : {}),
-    ...(falhaBusca ? { falhaBusca } : {}),
+    ...(falhasBusca.size ? { falhaBusca: [...falhasBusca.values()].join(' | ') } : {}),
   };
 }

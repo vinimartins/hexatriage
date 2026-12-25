@@ -8,8 +8,9 @@
 // (CLOUDFLARE_WORKERS_API_TOKEN + CLOUDFLARE_ACCOUNT_ID): alerta em 75%, 90%
 // e excedido antes do e-mail, com fonte autenticada; 1 consulta por ciclo.
 // TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (opcionais): o checkpoint vai ao
-// Telegram (inclusive quando a própria medição falha, 1x por dia); falha de entrega fica pendente em <spool>.telegram-pendente e é
-// reenviada no ciclo seguinte.
+// Telegram, inclusive quando a própria medição falha (1x por dia; saída 4).
+// Falha de entrega fica pendente em <spool>.telegram-pendente e é reenviada
+// no ciclo seguinte (saída 3).
 // --graph coleta direto do Microsoft Graph (coletor próprio, com os
 // cabeçalhos de autenticação) e deposita no spool; exige GRAPH_CLIENT_ID e
 // um graph-login prévio (docs/coletor-graph.md). [--graph-horas 48]

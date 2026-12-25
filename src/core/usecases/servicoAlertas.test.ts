@@ -54,12 +54,46 @@ test('sem enriquecedor BYOK, segue determinístico', async () => {
   assert.equal(r.novos[0].veredito.problema, true);
 });
 
-test('regressão: falha ao medir não registra dedupe (alerta não se perde)', async () => {
+test('regressão: medidor fora não segura o alerta: ele sai, marcado como sem medição', async () => {
   const estado = new Map<string, string>();
+  let medicoes = 0;
   const d = deps(estado);
-  d.medidor = { medir: async () => { throw new Error('API fora'); } };
-  await assert.rejects(() => executarCiclo(d));
-  assert.equal(estado.size, 0);
+  d.medidor = { medir: async () => { medicoes++; throw new Error('API fora'); } };
+  const r = await executarCiclo({ ...d, fonte: { buscarNovos: async () => [emailAviso, email] } });
+  assert.match(r.checkpoint ?? '', /CRITICO/);
+  assert.match(r.novos[0].medicao ?? '', /indisponível.*API fora/);
+  assert.equal(r.novos.length, 2);
+  assert.equal(medicoes, 1);
+  assert.equal(estado.size, 2);
+});
+
+test('regressão: medição e e-mail juntos com a API fora: saem o alerta e o aviso de monitoramento', async () => {
+  const fora = async () => { throw new Error('GraphQL fora (HTTP 503)'); };
+  const r = await executarCiclo({ ...deps(), medidor: { medir: fora }, fontesTriadas: [{ buscarAlertas: fora }] });
+  assert.match(r.checkpoint ?? '', /CRITICO/);
+  assert.match(r.checkpoint ?? '', /MONITORAMENTO FALHOU/);
+});
+
+test('regressão: busca que falha para um serviço não tira a correlação dos outros', async () => {
+  const { triarMedicaoDeCota } = await import('../domain/cotaMedida');
+  const cota = triarMedicaoDeCota({ total: 100_200, limite: 100_000, medidoEm: '2026-12-23T14:00:00Z', maiores: [] })!;
+  const outro = { ...cota, servico: 'outro-servico', chaveDedupe: 'outro:1' };
+  const d = deps();
+  const boa = d.buscaMissoes.buscarCandidatas;
+  const r = await executarCiclo({
+    ...d,
+    fonte: { buscarNovos: async () => [] },
+    fontesTriadas: [{ buscarAlertas: async () => [outro, cota] }],
+    buscaMissoes: { buscarCandidatas: async (termos: string[]) => {
+      if (termos.includes('outro-servico')) throw new Error('HTTP 502');
+      return boa();
+    } },
+  });
+  const porServico = new Map(r.novos.map((n) => [n.alerta.servico, n]));
+  assert.equal(porServico.get('outro-servico')?.smith, undefined);
+  assert.equal(porServico.get('cloudflare-workers')?.veredito.rotaSmith, 'reativar-existente');
+  assert.ok(porServico.get('cloudflare-workers')?.smith);
+  assert.equal((r.checkpoint?.match(/correlação indisponível/g) ?? []).length, 1);
 });
 
 const emailAviso = {
