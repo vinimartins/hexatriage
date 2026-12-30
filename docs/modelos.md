@@ -93,3 +93,13 @@ Verificado em 3 de dezembro de 2026 em `https://opencode.ai/docs/zen` (seção P
 - **Não verificado:** a política do próprio Zen sobre retenção de prompts; a documentação remete a cada provedor. O plano Go tem política própria, não lida.
 
 Regra: nenhum chamado real vai para modelo gratuito sem que o titular dos dados aceite os termos desse modelo. Até lá, só chamados sintéticos.
+
+## Claude Code local (`claude-code`)
+
+`HEXATRIAGE_PROVIDER=claude-code` chama o binário oficial do Claude Code já instalado e autenticado pelo operador
+(`HEXATRIAGE_CLAUDE_BIN` muda o caminho). Serve para uso local e individual, dentro da cota da assinatura.
+
+- O HexaTriage não lê, guarda nem repassa a credencial. O processo recebe só `HOME`, `PATH` e variáveis de localização; `ANTHROPIC_API_KEY` não é repassada, para não gerar cobrança avulsa.
+- Roda sem ferramentas, sem MCP, sem configurações do projeto e fora do repositório.
+- Se a conta tiver créditos de uso extra ligados, passar da cota pode gerar cobrança. Isso se controla na conta, não aqui.
+- **Não ofereça este provedor em serviço hospedado nem para terceiros.** Verificado em 29 de dezembro de 2026 em `https://code.claude.com/docs/en/legal-and-compliance`: a Anthropic não permite que terceiros ofereçam login do Claude.ai nem encaminhem requisições com credenciais de assinatura em nome de usuários. A mesma página prevê o usuário entrar com a própria assinatura no binário não modificado. Para produto, use chave de API.
