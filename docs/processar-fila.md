@@ -88,7 +88,24 @@ npm run fila:do-sentry -- /var/lib/hexatriage/incidents.jsonl fila.json
 - Incidente sem caminho seguro entra com lista vazia e o pipeline escala para humano
   dizendo que falta escopo — não inventa arquivo.
 
-O spool do Worker (D1) não é lido por este comando: exporte-o antes, se necessário.
+### Incidentes do Worker (D1)
+
+```bash
+npm run ponte:d1 -- --spool incidents.jsonl --fila fila.json
+```
+
+A ponte lê o D1 pela API da Cloudflare, acrescenta ao spool os incidentes que faltam e
+atualiza a fila. No D1 ela só lê; no spool, só acrescenta. Rodar de novo não duplica.
+
+| Variável | Uso |
+| :--- | :--- |
+| `CLOUDFLARE_D1_READ_TOKEN` | Token próprio, só com a permissão `D1 Read` |
+| `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` | Conta e banco do Worker |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Opcionais: aviso de incidente novo no Telegram |
+| `SLACK_WEBHOOK_URL` | Opcional: aviso de incidente novo no Slack (Incoming Webhook) |
+
+Aviso que não sai fica em `<spool>.<canal>-pendente` e vai no ciclo seguinte (saída 3).
+Falha de leitura é erro (saída 1), nunca "zero incidentes".
 
 ## Variáveis de ambiente
 
