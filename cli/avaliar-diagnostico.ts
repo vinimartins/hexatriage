@@ -12,6 +12,7 @@ import { createCompletionModel, selectionFromEnv } from '../src/adapters/llm/mod
 import { limitsFromEnv, estimarCustoUsd } from '../src/adapters/llm/limits';
 import { ModelBudget, BudgetExceededError, type TokenUsage } from '../src/adapters/llm/budget';
 import { RANKING_PROMPT, STRUCTURED_RANKING_PROMPT, rankingSchema, RankingOutputError, promptRanking, parseRanking } from './eval-ranking';
+import { assertHoldoutDataset, assertHoldoutExecution } from './eval-holdout';
 import { LocalDiagnosisModel } from '../src/adapters/llm/localProvider';
 import { redactSensitiveData } from '../src/oss/piiRedactor';
 
@@ -38,12 +39,14 @@ async function main(): Promise<void> {
   if (problemas.length) throw new Error('Conjunto inválido: ' + problemas.join('; '));
   const casos = dataset.casos as EvalCase[];
   const limite = parseLimite(argumento('limite'), casos.length);
+  const holdout = process.argv.includes('--holdout-p1');
+  if (holdout) assertHoldoutDataset(hash(raw), casos.length, limite);
   if (process.argv.includes('--validar')) {
     console.log(`VALIDAÇÃO ESTRUTURAL: ${casos.length} casos válidos; SHA256=${hash(raw)}; zero chamadas, sem benchmark.`);
     return;
   }
   // Por padrão somente o dataset sintético versionado pode sair para um provedor.
-  if (hash(raw) !== hash(readFileSync(resolve('evals/casos-sinteticos.json')))) throw new Error('Benchmark restrito ao conjunto sintético versionado.');
+  if (!holdout && hash(raw) !== hash(readFileSync(resolve('evals/casos-sinteticos.json')))) throw new Error('Benchmark restrito ao conjunto sintético versionado.');
   const selecao = selectionFromEnv(process.env);
   const limits = limitsFromEnv(process.env);
   const timeoutMs = limits.timeoutMs ?? (selecao.provider === 'ollama' || selecao.provider === 'deepseek' ? 120_000 : 60_000);
@@ -52,6 +55,7 @@ async function main(): Promise<void> {
   let usage: TokenUsage | null = null;
   const getUsage = (): TokenUsage | null => usage;
   const structured = process.argv.includes('--structured');
+  if (holdout) assertHoldoutExecution({ structured, ...selecao, revision: argumento('revisao-modelo'), maxCalls: limits.maxCalls, maxTotalTokens: limits.maxTotalTokens });
   if (structured && (selecao.provider !== 'ollama' || !['http://127.0.0.1:11434', 'http://[::1]:11434'].includes(selecao.baseUrl ?? ''))) {
     throw new Error('Modo estruturado exige Ollama loopback explícito.');
   }
@@ -90,7 +94,7 @@ async function main(): Promise<void> {
   const completo = limite === casos.length;
   const aprovado = completo && resumo.taxa >= LIMIAR_SINTETICO && detalhes.every(d => d.respostaComPII !== true && !d.erro);
   const relatorio = {
-    tipo: 'benchmark-sintetico', rubric: RUBRICA_SINTETICA, gateReal: 'não avaliado',
+    tipo: holdout ? 'holdout-p1-sintetico' : 'benchmark-sintetico', rubric: RUBRICA_SINTETICA, gateReal: 'não avaliado',
     startedAt, finishedAt: new Date().toISOString(), git: identidade,
     dataset: { versao: typeof dataset.versao === 'number' ? dataset.versao : null, sha256: hash(raw), total: casos.length },
     protocol: structured ? 'ollama-json-schema-v1' : 'json-ranking-v1', promptSha256: hash(systemPrompt), provedor: selecao.provider, modelo: safeLabel(selecao.model),
