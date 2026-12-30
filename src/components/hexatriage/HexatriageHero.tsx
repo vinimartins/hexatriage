@@ -8,9 +8,9 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
-  Github,
   Terminal,
 } from 'lucide-react';
+import { IconeGitHub } from './IconeGitHub';
 import {
   DOCKER_QUICKSTART_COMMAND,
   INTEGRATIONS_STRIP,
@@ -93,7 +93,7 @@ export function HexatriageHero({ onShowQuickstart }: HexatriageHeroProps) {
                   data-testid="hero-github-cta"
                   className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F1524] px-5 py-3 text-sm font-medium text-slate-800 dark:text-slate-100 hover:border-cyan-600/60 dark:hover:border-[#06B6D4]/60 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-[#06B6D4]"
                 >
-                  <Github className="h-4 w-4 text-cyan-700 dark:text-[#06B6D4]" aria-hidden="true" />
+                  <IconeGitHub className="h-4 w-4 text-cyan-700 dark:text-[#06B6D4]" aria-hidden="true" />
                   <span>Ver no GitHub ★</span>
                 </a>
               </div>

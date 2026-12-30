@@ -8,9 +8,9 @@
 
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cp, mkdir, mkdtemp, rm, writeFile, readFile, lstat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile, readFile, realpath, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, resolve, sep, basename } from 'node:path';
+import { dirname, relative, resolve, sep, basename } from 'node:path';
 import { materializarSnapshot } from './gitSnapshot';
 import { caminhoSeguro, SandboxOps } from './sandboxRunner';
 
@@ -111,6 +111,8 @@ export interface DockerSandboxOptions {
   /** Onde criar os workspaces descartáveis. Padrão: diretório temporário do sistema. */
   workRoot?: string;
   runner?: DockerRunner;
+  /** Tamanho máximo do snapshot fixado por commit. Padrão: 100 MB. */
+  maxSnapshotBytes?: number;
 }
 
 export class DockerSandboxOps implements SandboxOps {
@@ -118,6 +120,7 @@ export class DockerSandboxOps implements SandboxOps {
   private readonly image: string;
   private readonly workRoot: string;
   private readonly runner: DockerRunner;
+  private readonly maxSnapshotBytes?: number;
   private readonly snapshots = new Set<string>();
 
   constructor(options: DockerSandboxOptions) {
@@ -125,13 +128,17 @@ export class DockerSandboxOps implements SandboxOps {
     this.image = options.image ?? IMAGEM_PADRAO;
     this.workRoot = resolve(options.workRoot ?? tmpdir());
     this.runner = options.runner ?? executarDocker();
+    this.maxSnapshotBytes = options.maxSnapshotBytes;
   }
 
   async prepareWorkspace(baseSha?: string): Promise<string> {
     const dir = await mkdtemp(resolve(this.workRoot, 'hexa-sbx-'));
     try {
       if (baseSha) {
-        await materializarSnapshot(this.projectDir, dir, baseSha, nome => EXCLUIDOS_DA_COPIA.has(nome) || ehSegredo(nome));
+        await materializarSnapshot(this.projectDir, dir, baseSha, {
+          excluir: nome => EXCLUIDOS_DA_COPIA.has(nome) || ehSegredo(nome),
+          maxBytes: this.maxSnapshotBytes,
+        });
         this.snapshots.add(dir);
         return dir;
       }
@@ -155,7 +162,14 @@ export class DockerSandboxOps implements SandboxOps {
     const dest = resolve(dir,path);
     const st = await lstat(dest);
     if (!st.isFile() || st.isSymbolicLink()) throw new Error('Arquivo não regular.');
+    await this.recusarPastaPorLink(dir,dest);
     return readFile(dest,'utf8');
+  }
+
+  /** O lstat só enxerga o último trecho do caminho; aqui a pasta inteira é conferida. */
+  private async recusarPastaPorLink(dir: string, destino: string): Promise<void> {
+    const esperado = resolve(await realpath(dir), relative(resolve(dir), dirname(destino)));
+    if (await realpath(dirname(destino)) !== esperado) throw new Error('Caminho passa por link simbólico.');
   }
 
   async writeFile(dir: string, path: string, content: string): Promise<void> {
@@ -166,6 +180,7 @@ export class DockerSandboxOps implements SandboxOps {
     if (this.snapshots.has(dir)) {
       const st = await lstat(destino);
       if (!st.isFile() || st.isSymbolicLink()) throw new Error('Patch exige arquivo regular existente.');
+      await this.recusarPastaPorLink(raiz, destino);
     }
     await mkdir(dirname(destino), { recursive: true });
     await writeFile(destino, content, 'utf8');

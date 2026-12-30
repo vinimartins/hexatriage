@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Copy, Github, Terminal } from 'lucide-react';
+import { Check, Copy, Terminal } from 'lucide-react';
+import { IconeGitHub } from './IconeGitHub';
 import { DOCKER_QUICKSTART_COMMAND } from '../../utils/hexatriageLogic';
 
 export function HexatriageOnboardingSection() {
@@ -98,7 +99,7 @@ export function HexatriageOnboardingSection() {
               rel="noopener noreferrer"
               className="mt-5 inline-flex items-center gap-2 rounded-md border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 hover:border-cyan-600/60 dark:hover:border-[#06B6D4]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4]"
             >
-              <Github className="h-4 w-4 text-cyan-700 dark:text-[#06B6D4]" aria-hidden="true" />
+              <IconeGitHub className="h-4 w-4 text-cyan-700 dark:text-[#06B6D4]" aria-hidden="true" />
               <span>Ler README e código</span>
             </a>
           </article>

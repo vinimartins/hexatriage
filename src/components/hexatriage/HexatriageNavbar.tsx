@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Github, Menu, Moon, Star, Sun, X } from 'lucide-react';
+import { Menu, Moon, Star, Sun, X } from 'lucide-react';
+import { IconeGitHub } from './IconeGitHub';
 import { ResolvedTheme, ThemePreference } from '../../utils/themeLogic';
 import { HexatriageLogo } from './HexatriageLogo';
 
@@ -83,7 +84,7 @@ export function HexatriageNavbar({
             data-testid="navbar-github-link"
             className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#0F1524] px-3 py-2 font-mono text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-cyan-600/50 dark:hover:border-[#06B6D4]/60 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-[#06B6D4]"
           >
-            <Github className="h-3.5 w-3.5 text-cyan-700 dark:text-[#06B6D4] shrink-0" aria-hidden="true" />
+            <IconeGitHub className="h-3.5 w-3.5 text-cyan-700 dark:text-[#06B6D4] shrink-0" aria-hidden="true" />
             <span>GitHub</span>
             <Star className="h-3 w-3 text-emerald-600 dark:text-[#10B981] fill-current shrink-0" aria-hidden="true" />
           </a>
@@ -133,7 +134,7 @@ export function HexatriageNavbar({
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-cyan-700 dark:text-[#06B6D4] hover:bg-slate-100 dark:hover:bg-slate-800/60"
             >
-              <Github className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <IconeGitHub className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Ver no GitHub ★</span>
             </a>
             <button
