@@ -1,0 +1,16 @@
+{
+  "repositorio": { "owner": "dono", "repo": "projeto" },
+  "codigo": {
+    "diretorio": "../../../projeto",
+    "ref": "origin/main",
+    "ignorar": ["docs", "pnpm-lock.yaml", "package-lock.json"]
+  },
+  "saida": "../../data/itil",
+  "limite": 3,
+  "rotulosDeImpedimento": ["blocked"],
+  "aprovacoes": [
+    { "caminhoContem": "migrations/", "motivo": "Migração de banco: aprovação do responsável pelos dados." },
+    { "caminhoContem": "auth", "motivo": "Autenticação: revisão de segurança." }
+  ],
+  "metas": { "P0": { "respostaHoras": 1, "solucaoHoras": 8 } }
+}
