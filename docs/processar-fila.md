@@ -88,7 +88,24 @@ npm run fila:do-sentry -- /var/lib/hexatriage/incidents.jsonl fila.json
 - Incidente sem caminho seguro entra com lista vazia e o pipeline escala para humano
   dizendo que falta escopo — não inventa arquivo.
 
-O spool do Worker (D1) não é lido por este comando: exporte-o antes, se necessário.
+### Incidentes do Worker (D1)
+
+```bash
+npm run ponte:d1 -- --spool incidents.jsonl --fila fila.json
+```
+
+A ponte lê o D1 pela API da Cloudflare, acrescenta ao spool os incidentes que faltam e
+atualiza a fila. No D1 ela só lê; no spool, só acrescenta. Rodar de novo não duplica.
+
+| Variável | Uso |
+| :--- | :--- |
+| `CLOUDFLARE_D1_READ_TOKEN` | Token próprio, só com a permissão `D1 Read` |
+| `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` | Conta e banco do Worker |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Opcionais: aviso de incidente novo no Telegram |
+| `SLACK_WEBHOOK_URL` | Opcional: aviso de incidente novo no Slack (Incoming Webhook) |
+
+Aviso que não sai fica em `<spool>.<canal>-pendente` e vai no ciclo seguinte (saída 3).
+Falha de leitura é erro (saída 1), nunca "zero incidentes".
 
 ## Variáveis de ambiente
 
@@ -132,8 +149,12 @@ Nenhuma chave é lida do arquivo de configuração nem impressa em log.
 O runtime resolve a referência remota para um SHA imutável antes da leitura. A
 sandbox materializa apenas blobs regulares do commit a partir dos objetos Git
 locais em `sandbox.projectDir` (clone autorizado, commit disponível). Não usa o
-working tree, arquivos não rastreados ou hooks de checkout. Entradas proibidas,
-symlinks, submódulos e snapshots acima do limite são recusados. Arquivos candidatos
+working tree, arquivos não rastreados ou hooks de checkout. Arquivos de segredo
+(`.npmrc`, `.env*`, chaves, `auth.json`) e pastas de build ficam de fora, como na
+cópia comum. Links simbólicos só entram se o destino existir dentro do próprio
+snapshot; link absoluto, quebrado, circular ou para fora é recusado, e nenhum
+patch é aplicado através de link. Submódulos são recusados. O limite é de 100 MB,
+ajustável em `sandbox.maxSnapshotMb` (1 a 1024). Arquivos candidatos
 devem corresponder byte a byte ao contexto lido; patch aplicado e hash canônico
 SHA-256 são conferidos antes e depois das verificações. O workspace fixado é
 montado somente leitura, com /tmp separado; dependências e comandos que escrevem

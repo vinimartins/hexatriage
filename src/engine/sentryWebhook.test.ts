@@ -348,3 +348,17 @@ test('Sentry normalizer verifies the exact signed bytes and rejects incomplete e
     (error: unknown) => error instanceof SentryWebhookError && error.statusCode === 400
   );
 });
+
+test('regressão: caminho relativo src/... mantém a pasta para a triagem achar o arquivo', async () => {
+  const comArquivo = async (filename: string) => {
+    const payload = buildPayload();
+    payload.data.event.exception.values[0].stacktrace.frames[0].filename = filename;
+    const corpo = Buffer.from(JSON.stringify(payload));
+    return (await normalizeSentryIssueAlert(corpo, sign(corpo), CLIENT_SECRET, 'event_alert')).stackFrames[0]?.file;
+  };
+  assert.equal(await comArquivo('src/handlers/payments.ts'), 'src/handlers/payments.ts');
+  assert.equal(await comArquivo('./src/handlers/payments.ts'), 'src/handlers/payments.ts');
+  assert.equal(await comArquivo('/srv/app/src/handlers/payments.ts'), 'src/handlers/payments.ts');
+  // Fora de src/ continua só o nome: não expõe diretório interno.
+  assert.equal(await comArquivo('/home/pessoa/privado/payments.ts'), 'payments.ts');
+});

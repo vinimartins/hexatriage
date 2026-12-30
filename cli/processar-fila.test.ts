@@ -173,3 +173,12 @@ test('sandbox sem nenhum comando é recusada', () => {
   const { problems } = parseFilaConfig(configValida({ sandbox: {} }));
   assert.match(problems.join('\n'), /ao menos um comando/);
 });
+
+test('limite do snapshot vem em MB e recusa valor fora da faixa', () => {
+  const comLimite = (maxSnapshotMb: unknown) =>
+    parseFilaConfig(configValida({ sandbox: { testCommand: ['npm', 'test'], maxSnapshotMb } }));
+  assert.equal(comLimite(300).config?.sandbox.maxSnapshotMb, 300);
+  for (const invalido of [0, -1, 1.5, 1025, '300']) {
+    assert.match(comLimite(invalido).problems.join('\n'), /sandbox\.maxSnapshotMb/);
+  }
+});
