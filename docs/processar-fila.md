@@ -149,8 +149,12 @@ Nenhuma chave é lida do arquivo de configuração nem impressa em log.
 O runtime resolve a referência remota para um SHA imutável antes da leitura. A
 sandbox materializa apenas blobs regulares do commit a partir dos objetos Git
 locais em `sandbox.projectDir` (clone autorizado, commit disponível). Não usa o
-working tree, arquivos não rastreados ou hooks de checkout. Entradas proibidas,
-symlinks, submódulos e snapshots acima do limite são recusados. Arquivos candidatos
+working tree, arquivos não rastreados ou hooks de checkout. Arquivos de segredo
+(`.npmrc`, `.env*`, chaves, `auth.json`) e pastas de build ficam de fora, como na
+cópia comum. Links simbólicos só entram se o destino existir dentro do próprio
+snapshot; link absoluto, quebrado, circular ou para fora é recusado, e nenhum
+patch é aplicado através de link. Submódulos são recusados. O limite é de 100 MB,
+ajustável em `sandbox.maxSnapshotMb` (1 a 1024). Arquivos candidatos
 devem corresponder byte a byte ao contexto lido; patch aplicado e hash canônico
 SHA-256 são conferidos antes e depois das verificações. O workspace fixado é
 montado somente leitura, com /tmp separado; dependências e comandos que escrevem

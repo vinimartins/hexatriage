@@ -60,6 +60,8 @@ export interface FilaConfig {
     /** Forma antiga de uma verificação só; aceita quando `commands` está ausente. */
     testCommand?: string[];
     timeoutMs?: number;
+    /** Tamanho máximo do snapshot do repositório, em MB. Padrão: 100. */
+    maxSnapshotMb?: number;
   };
   modo: ModoDaCelula;
   limite: number;
@@ -220,6 +222,10 @@ export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
     ) {
       problems.push('sandbox.timeoutMs precisa ser um inteiro positivo.');
     }
+    const maxMb = sandbox.maxSnapshotMb;
+    if (maxMb !== undefined && (!Number.isInteger(maxMb) || (maxMb as number) < 1 || (maxMb as number) > 1024)) {
+      problems.push('sandbox.maxSnapshotMb precisa ser um inteiro entre 1 e 1024.');
+    }
   }
 
   const modo = raw.modo ?? 'planejar';
@@ -256,6 +262,9 @@ export function parseFilaConfig(raw: unknown): FilaConfigParseResult {
         commands: comandosDaSandbox as SandboxCommand[],
         ...(typeof (sandbox as Record<string, unknown>).timeoutMs === 'number'
           ? { timeoutMs: (sandbox as { timeoutMs: number }).timeoutMs }
+          : {}),
+        ...(typeof (sandbox as Record<string, unknown>).maxSnapshotMb === 'number'
+          ? { maxSnapshotMb: (sandbox as { maxSnapshotMb: number }).maxSnapshotMb }
           : {}),
       },
       modo: modo as ModoDaCelula,
@@ -377,7 +386,10 @@ async function main(): Promise<number> {
       redact,
     });
     const sandbox = new SandboxRunner(
-      new DockerSandboxOps({ projectDir: resolve(config.sandbox.projectDir ?? '.') }),
+      new DockerSandboxOps({
+        projectDir: resolve(config.sandbox.projectDir ?? '.'),
+        ...(config.sandbox.maxSnapshotMb ? { maxSnapshotBytes: config.sandbox.maxSnapshotMb * 1_000_000 } : {}),
+      }),
       {
         commands: config.sandbox.commands,
         timeoutMs: config.sandbox.timeoutMs,
