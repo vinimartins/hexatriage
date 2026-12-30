@@ -21,6 +21,7 @@ Demo sem chave e sem dados reais em [`public/demo.html`](public/demo.html) (publ
 - Inbox em `/app`: login com o token administrativo uma única vez, sessão em cookie `HttpOnly` assinado por 30 dias, busca de incidentes e detalhes com stack frames.
 - API: `GET /api/healthz`, `GET /api/incidents`, `GET /api/incidents/:eventId` e `GET /api/metrics` (autenticado).
 - Pipeline `npm run processar-fila`: lê a fila, busca o chamado no conector MCP **ou** no spool JSONL da inbox Sentry, diagnostica com o modelo escolhido, propõe patch, valida na sandbox e abre PR em rascunho. O padrão é `planejar` (não escreve); `executar` exige `--confirmar`.
+- `npm run triagem:itil`: classifica as issues de um repositório GitHub em padrão ITIL e, com `--agentes`, gera dossiês de causa raiz e solução com quatro agentes (N1, N2, N3 e revisor). Não altera código. Ver `docs/triagem-itil.md`.
 - `npm run ponte:d1`: traz os incidentes do Worker (D1, só leitura) para o spool e a fila, com aviso opcional no Telegram e no Slack.
 - `npm run fila:do-sentry`: converte incidentes do spool da inbox em itens da fila, com caminhos candidatos derivados dos stack frames.
 

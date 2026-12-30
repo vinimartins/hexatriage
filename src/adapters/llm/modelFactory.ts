@@ -2,6 +2,7 @@
 // Nunca ecoa valores de configuração em erros: uma variável mal colocada pode conter uma chave.
 
 import type { ModelBudget, TokenUsage } from './budget';
+import { ClaudeCodeModel } from './claudeCodeProvider';
 import { envCredentialSource } from './credentials';
 import { DeepSeekDiagnosisModel } from './deepseekProvider';
 import { LocalDiagnosisModel } from './localProvider';
@@ -15,7 +16,7 @@ import type { CompleteText } from './patchPort';
 import type { RuntimeLimits } from './limits';
 import { DiagnosisModel, RedactingDiagnosisModel, RedactionEvent } from './redactingModel';
 
-export const PROVIDER_NAMES = ['anthropic', 'openai', 'deepseek', 'ollama'] as const;
+export const PROVIDER_NAMES = ['anthropic', 'openai', 'deepseek', 'ollama', 'claude-code'] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 export interface ModelSelection {
@@ -43,10 +44,10 @@ function isProviderName(value: string): value is ProviderName {
 export function selectionFromEnv(env: NodeJS.ProcessEnv): ModelSelection {
   const provider = env.HEXATRIAGE_PROVIDER?.trim();
   if (!provider) {
-    throw new Error('Defina HEXATRIAGE_PROVIDER (anthropic, openai, deepseek ou ollama).');
+    throw new Error('Defina HEXATRIAGE_PROVIDER (anthropic, openai, deepseek, ollama ou claude-code).');
   }
   if (!isProviderName(provider)) {
-    throw new Error('Provedor desconhecido: use anthropic, openai, deepseek ou ollama.');
+    throw new Error('Provedor desconhecido: use anthropic, openai, deepseek, ollama ou claude-code.');
   }
   const model = env.HEXATRIAGE_MODEL?.trim();
   if (!model) throw new Error('Defina HEXATRIAGE_MODEL com o nome do modelo.');
@@ -90,6 +91,14 @@ function createProvider(selection: ModelSelection, options: FactoryOptions = {})
         model: selection.model,
         baseUrl: selection.baseUrl,
         ...comuns,
+      });
+    case 'claude-code':
+      return new ClaudeCodeModel({
+        model: selection.model,
+        env,
+        timeoutMs: options.limit?.timeoutMs,
+        onUsage: options.onUsage,
+        budget: options.budget,
       });
   }
 }
