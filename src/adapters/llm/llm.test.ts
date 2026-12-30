@@ -235,3 +235,29 @@ test('diagnóstico e patch compartilham o mesmo orçamento', async () => {  cons
   assert.equal(captured.length, 1, 'a segunda chamada nem chega ao provedor');
   assert.deepEqual(budget.snapshot(), { calls: 1, tokens: 15 });
 });
+
+test('Ollama schema opt-in usa amostragem fixa, sem redirect, e mantém contrato padrão', async () => {
+  const captured: Array<{ url: string; init: RequestInit }> = [];
+  const budget = new ModelBudget({ maxCalls: 2, maxTotalTokens: 1000 });
+  const model = new LocalDiagnosisModel({ model: 'qwen2.5-coder:7b', baseUrl: 'http://127.0.0.1:11434', budget,
+    fetch: fakeFetch(200, { message: { content: 'ok' }, prompt_eval_count: 10, eval_count: 5 }, captured) });
+  const schema = { type: 'object' };
+  await model.completeStructured('SISTEMA', 'USUARIO', schema);
+  await model.complete('SISTEMA', 'USUARIO');
+  const [structured, normal] = captured.map(c => JSON.parse(String(c.init.body)));
+  assert.deepEqual(structured.format, schema);
+  assert.deepEqual(structured.options, { num_predict: 1024, temperature: 0, seed: 42 });
+  assert.equal(captured[0].init.redirect, 'error');
+  assert.equal(normal.format, 'json');
+  assert.deepEqual(normal.options, { num_predict: 1024 });
+  assert.equal(captured[1].init.redirect, undefined);
+  assert.deepEqual(budget.snapshot(), { calls: 2, tokens: 30 });
+});
+test('Ollama estrutura recusa endpoints externos e paths alternativos antes de chamar', async () => {
+  for (const baseUrl of ['http://localhost:11434', 'https://example.test', 'http://127.0.0.1:11434/proxy', 'http://127.0.0.1:31337']) {
+    const captured: Array<{ url: string; init: RequestInit }> = [];
+    const model = new LocalDiagnosisModel({ model: 'qwen2.5-coder:7b', baseUrl, fetch: fakeFetch(200, {}, captured) });
+    await assert.rejects(model.completeStructured('x', 'y', {}), /loopback/);
+    assert.equal(captured.length, 0);
+  }
+});

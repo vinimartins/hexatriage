@@ -61,6 +61,18 @@ export class LocalDiagnosisModel implements DiagnosisModel, CompletionModel {
   }
 
   async complete(system: string, user: string): Promise<string> {
+    return this.request(system, user, 'json');
+  }
+
+  /** Modo opt-in do benchmark: exclusivamente Ollama no loopback, sem redirects. */
+  async completeStructured(system: string, user: string, schema: Record<string, unknown>): Promise<string> {
+    if (!['http://127.0.0.1:11434', 'http://[::1]:11434'].includes(this.baseUrl)) {
+      throw new Error('Benchmark estruturado exige endpoint Ollama loopback explícito.');
+    }
+    return this.request(system, user, schema);
+  }
+
+  private async request(system: string, user: string, format: 'json' | Record<string, unknown>): Promise<string> {
     this.options.budget?.beforeCall();
     const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
       method: 'POST',
@@ -68,13 +80,14 @@ export class LocalDiagnosisModel implements DiagnosisModel, CompletionModel {
       body: JSON.stringify({
         model: this.options.model,
         stream: false,
-        format: 'json',
+        format,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-        options: { num_predict: this.maxOutputTokens },
+        options: { num_predict: this.maxOutputTokens, ...(format === 'json' ? {} : { temperature: 0, seed: 42 }) },
       }),
+      ...(format === 'json' ? {} : { redirect: 'error' as const }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new ProviderError('ollama', response.status);
