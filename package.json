@@ -18,6 +18,7 @@
     "conector:check": "tsx cli/conector-check.ts",
     "triagem": "tsx cli/triagem.ts",
     "fila:do-sentry": "tsx cli/fila-do-sentry.ts",
+    "ponte:d1": "tsx cli/ponte-d1.ts",
     "processar-fila": "tsx cli/processar-fila.ts",
     "avaliar": "tsx cli/avaliar-diagnostico.ts",
     "simular": "tsx cli/simular-triagem.ts",
