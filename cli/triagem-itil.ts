@@ -17,7 +17,7 @@ import { GitHubIssues } from '../src/adapters/github/githubIssues';
 import { ModelBudget } from '../src/adapters/llm/budget';
 import { limitsFromEnv } from '../src/adapters/llm/limits';
 import { createCompletionModel, selectionFromEnv } from '../src/adapters/llm/modelFactory';
-import { METAS_PADRAO, type ChamadoItil, type GatilhoDeAprovacao } from '../src/core/domain/classificacaoItil';
+import { METAS_PADRAO, type ChamadoComComentarios, type ChamadoItil, type GatilhoDeAprovacao } from '../src/core/domain/classificacaoItil';
 import {
   candidatosAosAgentes,
   classificarFila,
@@ -106,9 +106,10 @@ interface Registrado {
   dossie: Dossie;
 }
 
-/** Muda quando o texto do chamado muda; reexecutar sem mudança não gasta modelo. */
-export function impressaoDoChamado(chamado: Pick<ChamadoItil, 'titulo' | 'corpo'>): string {
-  return createHash('sha256').update(`${chamado.titulo}\n${chamado.corpo}`).digest('hex').slice(0, 16);
+/** Muda quando o texto ou os comentários mudam; reexecutar sem mudança não gasta modelo. */
+export function impressaoDoChamado(chamado: Pick<ChamadoComComentarios, 'titulo' | 'corpo' | 'comentarios'>): string {
+  const partes = [chamado.titulo, chamado.corpo, ...chamado.comentarios.map((c) => c.corpo)];
+  return createHash('sha256').update(partes.join('\n')).digest('hex').slice(0, 16);
 }
 
 /**
@@ -167,7 +168,7 @@ async function publicar(numeros: number[], confirmar: boolean, saida: string, is
   }
 }
 
-async function executarAgentes(alvos: ChamadoItil[], abertos: ChamadoItil[], config: ConfigItil, refazer: boolean): Promise<boolean> {
+async function executarAgentes(alvos: ChamadoComComentarios[], abertos: ChamadoItil[], config: ConfigItil, refazer: boolean): Promise<boolean> {
   const limites = limitsFromEnv(process.env);
   const orcamento = new ModelBudget({ maxCalls: limites.maxCalls, maxTotalTokens: limites.maxTotalTokens });
   const modelo = createCompletionModel(selectionFromEnv(process.env), {
@@ -238,18 +239,23 @@ export async function main(argv: string[]): Promise<number> {
   if (indicados || argv.includes('--agentes')) {
     const registrados = lerRegistrados(config.saida);
     const refazer = argv.includes('--refazer');
-    const pendente = (c: ChamadoItil) =>
-      refazer || registrados.get(c.numero)?.impressao !== impressaoDoChamado(c);
-    let alvos: ChamadoItil[];
+    let candidatos = candidatosAosAgentes(fila);
+    let limite = config.limite;
     if (indicados) {
       const numeros = lerNumeros(indicados);
       const fechados = numeros.filter((n) => !abertos.some((c) => c.numero === n));
       if (fechados.length > 0) throw new Error(`Não estão entre as issues abertas: ${fechados.join(', ')}.`);
-      alvos = abertos.filter((c) => numeros.includes(c.numero)).filter(pendente);
-    } else {
-      alvos = candidatosAosAgentes(fila).filter(pendente).slice(0, config.limite);
+      candidatos = abertos.filter((c) => numeros.includes(c.numero));
+      limite = candidatos.length;
     }
-    if (alvos.length === 0) console.log('Nada a refazer: os dossiês já correspondem ao texto atual das issues.');
+    // Um pedido à API por candidato, só até completar o lote.
+    const alvos: ChamadoComComentarios[] = [];
+    for (const candidato of candidatos) {
+      if (alvos.length >= limite) break;
+      const completo = { ...candidato, comentarios: await issues.comentarios(candidato.numero) };
+      if (refazer || registrados.get(candidato.numero)?.impressao !== impressaoDoChamado(completo)) alvos.push(completo);
+    }
+    if (alvos.length === 0) console.log('Nada a refazer: os dossiês já correspondem ao texto e aos comentários atuais das issues.');
     else sucesso = await executarAgentes(alvos, abertos, config, refazer);
   }
 

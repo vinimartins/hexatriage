@@ -1,10 +1,12 @@
 // Portas da triagem ITIL multiagente.
 
-import type { ChamadoItil } from '../domain/classificacaoItil';
+import type { ChamadoItil, ComentarioItil } from '../domain/classificacaoItil';
 
 export interface CentralDeChamadosPort {
   /** Todos os chamados abertos, sem pull requests. */
   abertos(): Promise<ChamadoItil[]>;
+  /** Comentários do chamado, do mais antigo ao mais novo, sem os dossiês desta ferramenta. */
+  comentarios(numero: number): Promise<ComentarioItil[]>;
 }
 
 export interface ArquivoEncontrado {

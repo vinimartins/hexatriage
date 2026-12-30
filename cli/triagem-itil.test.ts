@@ -23,9 +23,12 @@ test('números de issue aceitam # e recusam o que não é número', () => {
   assert.throws(() => lerNumeros('12,abc'), /números/);
 });
 
-test('impressão muda só com o texto do chamado', () => {
-  assert.equal(impressaoDoChamado({ titulo: 'a', corpo: 'b' }), impressaoDoChamado({ titulo: 'a', corpo: 'b' }));
-  assert.notEqual(impressaoDoChamado({ titulo: 'a', corpo: 'b' }), impressaoDoChamado({ titulo: 'a', corpo: 'c' }));
+test('impressão muda com o texto do chamado e com comentário novo', () => {
+  const chamado = { titulo: 'a', corpo: 'b', comentarios: [] };
+  const comentario = { criadoEm: '2026-12-02T00:00:00Z', corpo: 'Entregue.', daEquipe: true };
+  assert.equal(impressaoDoChamado(chamado), impressaoDoChamado({ ...chamado }));
+  assert.notEqual(impressaoDoChamado(chamado), impressaoDoChamado({ ...chamado, corpo: 'c' }));
+  assert.notEqual(impressaoDoChamado(chamado), impressaoDoChamado({ ...chamado, comentarios: [comentario] }));
 });
 
 test('retomada não repete turno respondido nem guarda falha', async () => {

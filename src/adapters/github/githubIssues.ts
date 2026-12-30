@@ -1,7 +1,7 @@
 // Issues do GitHub como fila de chamados. Lê a fila e, só quando o operador manda, mantém um único
 // comentário de dossiê por issue. Não altera rótulos, título, corpo nem estado de nenhuma issue.
 
-import type { ChamadoItil } from '../../core/domain/classificacaoItil';
+import type { ChamadoItil, ComentarioItil } from '../../core/domain/classificacaoItil';
 import type { CentralDeChamadosPort } from '../../core/ports/itilPorts';
 import { GitHubError, type FetchLike } from './githubAdapter';
 
@@ -22,10 +22,14 @@ interface IssueDaApi {
 
 interface ComentarioDaApi {
   id: number;
-  body?: string;
+  body?: string | null;
   html_url: string;
+  created_at: string;
+  author_association?: string;
   user: { login: string } | null;
 }
+
+const EQUIPE = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
 export class GitHubIssues implements CentralDeChamadosPort {
   private readonly base: string;
@@ -79,6 +83,13 @@ export class GitHubIssues implements CentralDeChamadosPort {
         criadoEm: i.created_at,
         url: i.html_url,
       }));
+  }
+
+  async comentarios(numero: number): Promise<ComentarioItil[]> {
+    const comentarios = await this.paginas<ComentarioDaApi>(`${this.base}/issues/${numero}/comments`);
+    return comentarios
+      .filter((c) => c.body?.trim() && !c.body.startsWith(MARCADOR_DO_DOSSIE))
+      .map((c) => ({ criadoEm: c.created_at, corpo: c.body ?? '', daEquipe: EQUIPE.includes(c.author_association ?? '') }));
   }
 
   /** Cria o comentário do dossiê ou atualiza o que esta mesma conta já publicou. */

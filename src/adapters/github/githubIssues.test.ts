@@ -48,3 +48,20 @@ test('atualiza só o comentário da própria conta; o marcador copiado por outra
   assert.equal((await alheio.issues.publicarDossie(1, 'novo')).atualizado, false);
   assert.equal(alheio.chamadas.at(-1)?.metodo, 'POST');
 });
+
+test('comentários: marca quem é da equipe e ignora vazios e dossiês desta ferramenta', async () => {
+  const comentario = (body: string | null, author_association: string) => ({
+    id: 1, body, author_association, created_at: '2026-12-02T00:00:00Z', html_url: 'u', user: { login: 'x' },
+  });
+  const { issues, chamadas } = cliente(() => [
+    comentario('Entregue no PR 7.', 'OWNER'),
+    comentario('Também acontece comigo.', 'NONE'),
+    comentario(`${MARCADOR_DO_DOSSIE}\n# dossiê`, 'OWNER'),
+    comentario(null, 'OWNER'),
+  ]);
+  assert.deepEqual(await issues.comentarios(3), [
+    { criadoEm: '2026-12-02T00:00:00Z', corpo: 'Entregue no PR 7.', daEquipe: true },
+    { criadoEm: '2026-12-02T00:00:00Z', corpo: 'Também acontece comigo.', daEquipe: false },
+  ]);
+  assert.deepEqual(chamadas, [{ metodo: 'GET', caminho: '/repos/dono/repo/issues/3/comments' }]);
+});

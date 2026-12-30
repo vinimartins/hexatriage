@@ -18,6 +18,20 @@ export interface ChamadoItil {
   url: string;
 }
 
+export interface ComentarioItil {
+  /** ISO 8601. */
+  criadoEm: string;
+  corpo: string;
+  /** Escrito por quem tem acesso ao repositório. Só estes provam entrega ou decisão. */
+  daEquipe: boolean;
+}
+
+/** Chamado pronto para os agentes. A fila por regras usa só `ChamadoItil`. */
+export interface ChamadoComComentarios extends ChamadoItil {
+  /** Do mais antigo ao mais novo, sem os dossiês publicados por esta ferramenta. */
+  comentarios: ComentarioItil[];
+}
+
 export interface MetaDeAtendimento {
   respostaHoras: number;
   solucaoHoras: number;

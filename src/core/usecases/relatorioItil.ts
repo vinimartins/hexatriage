@@ -20,6 +20,14 @@ export const NOME_SITUACAO = {
   solucao_pronta: 'Solução pronta para implementar',
   precisa_decisao: 'Precisa de decisão humana',
   falta_informacao: 'Falta informação',
+  ja_atendido: 'Já atendido segundo os comentários',
+} as const;
+
+const TITULO_DAS_PENDENCIAS = {
+  solucao_pronta: 'Pendências antes de implementar',
+  precisa_decisao: 'Pendências antes de implementar',
+  falta_informacao: 'O que falta informar',
+  ja_atendido: 'O que falta para encerrar',
 } as const;
 
 export type Metas = Record<TicketPriority, MetaDeAtendimento>;
@@ -55,7 +63,18 @@ export function renderDossie(chamado: ChamadoItil, dossie: Dossie, metas: Metas)
     `| Meta sugerida | resposta em ${meta.respostaHoras} h, solução em ${meta.solucaoHoras} h |`,
     ...(n3 ? [`| Mudança | ${NOME_MUDANCA[n3.tipoDeMudanca]}, esforço ${n3.esforco} |`] : []),
     ...(n1.relacionadas.length > 0 ? [`| Relacionados | ${n1.relacionadas.map((n) => `#${n}`).join(', ')} |`] : []),
-    ...secao(dossie.situacao === 'falta_informacao' ? 'O que falta informar' : 'Pendências antes de implementar', itens(dossie.pendencias)),
+    ...secao(TITULO_DAS_PENDENCIAS[dossie.situacao], itens(dossie.pendencias)),
+    ...secao(
+      'Andamento nos comentários',
+      n1.andamento.estado === 'nenhum'
+        ? []
+        : [
+            n1.andamento.resumo || 'Há andamento registrado nos comentários.',
+            ...(n1.andamento.registradoEm
+              ? ['', `Registro da equipe em ${n1.andamento.registradoEm.slice(0, 10)}:`, '', ...cerca(n1.andamento.trecho)]
+              : ['', 'O agente não indicou um trecho que prove isso: conferir na issue.']),
+          ]
+    ),
     ...secao('Aprovações exigidas', itens(dossie.aprovacoes)),
     ...secao('Classificação (N1)', [n1.justificativa]),
     ...(n2
@@ -91,7 +110,7 @@ export function renderDossie(chamado: ChamadoItil, dossie: Dossie, metas: Metas)
     '',
     '---',
     '',
-    '_Dossiê gerado pelos agentes N1, N2, N3 e revisor do HexaTriage. Nenhum código foi alterado e nenhum teste foi executado._',
+    `_Dossiê gerado pelo HexaTriage (${['N1', n2 && 'N2', n3 && 'N3', revisao && 'revisor'].filter(Boolean).join(', ')}). Nenhum código foi alterado e nenhum teste foi executado._`,
     '',
   ].join('\n');
 }

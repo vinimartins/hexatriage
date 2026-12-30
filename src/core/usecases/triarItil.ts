@@ -5,6 +5,7 @@
 
 import {
   bloco,
+  conferirAndamento,
   conferirEvidencias,
   INSTRUCAO_N1,
   INSTRUCAO_N2,
@@ -15,6 +16,7 @@ import {
   lerRespostaN3,
   lerRespostaRevisor,
   RespostaInvalidaError,
+  textoDosComentarios,
   type EvidenciaConferida,
   type RespostaN1,
   type RespostaN2,
@@ -26,13 +28,14 @@ import {
   chamadosParecidos,
   prioridadeDaMatriz,
   prioridadeDeclarada,
+  type ChamadoComComentarios,
   type ChamadoItil,
   type GatilhoDeAprovacao,
 } from '../domain/classificacaoItil';
 import type { TicketPriority } from '../domain/triageClassification';
 import type { ArquivoEncontrado, BuscaDeCodigoPort, TurnoDeAgente } from '../ports/itilPorts';
 
-export type SituacaoDoDossie = 'solucao_pronta' | 'precisa_decisao' | 'falta_informacao';
+export type SituacaoDoDossie = 'solucao_pronta' | 'precisa_decisao' | 'falta_informacao' | 'ja_atendido';
 
 export interface Dossie {
   numero: number;
@@ -41,7 +44,7 @@ export interface Dossie {
   pendencias: string[];
   prioridade: TicketPriority;
   prioridadeDeclarada?: TicketPriority;
-  n1: RespostaN1;
+  n1: Omit<RespostaN1, 'andamento'> & { andamento: ReturnType<typeof conferirAndamento> };
   n2?: Omit<RespostaN2, 'evidencias'> & { evidencias: EvidenciaConferida[]; evidenciasDescartadas: number };
   n3?: RespostaN3;
   revisao?: RespostaRevisor;
@@ -119,13 +122,14 @@ function blocosDeCodigo(arquivos: ArquivoEncontrado[], termos: string[]): string
   return blocos.join('\n\n') || '(nenhum arquivo relevante encontrado no código)';
 }
 
-export async function triarItil(chamado: ChamadoItil, abertos: ChamadoItil[], deps: DependenciasItil): Promise<Dossie> {
+export async function triarItil(chamado: ChamadoComComentarios, abertos: ChamadoItil[], deps: DependenciasItil): Promise<Dossie> {
   const avisar = deps.aoAvancar ?? (() => {});
-  const citados = await deps.codigo.existentes(caminhosCitados(chamado.corpo));
-  const dadosDoChamado = bloco(
+  const comentarios = textoDosComentarios(chamado.comentarios);
+  const citados = await deps.codigo.existentes(caminhosCitados(`${chamado.corpo}\n${comentarios}`));
+  const dadosDoChamado = `${bloco(
     'chamado',
     `#${chamado.numero} ${chamado.titulo}\nRótulos: ${chamado.rotulos.join(', ') || 'nenhum'}\nAberto em: ${chamado.criadoEm}\n\n${chamado.corpo.slice(0, MAX_CORPO)}`
-  );
+  )}\n\n${bloco('comentarios', comentarios)}`;
   const textoDoChamado = citados.length > 0
     ? `${dadosDoChamado}\n\nCaminhos citados no chamado que existem no repositório: ${citados.join(', ')}`
     : dadosDoChamado;
@@ -133,15 +137,25 @@ export async function triarItil(chamado: ChamadoItil, abertos: ChamadoItil[], de
   avisar('N1 classificação');
   const parecidos = chamadosParecidos(chamado, abertos);
   const listaParecidos = parecidos.map((p) => `#${p.numero} ${p.titulo}`).join('\n') || '(nenhum)';
-  const n1 = await turno(deps.agente, INSTRUCAO_N1, `${textoDoChamado}\n\n${bloco('parecidos', listaParecidos)}`, (bruto) =>
+  const resposta = await turno(deps.agente, INSTRUCAO_N1, `${textoDoChamado}\n\n${bloco('parecidos', listaParecidos)}`, (bruto) =>
     lerRespostaN1(bruto, parecidos.map((p) => p.numero))
   );
+  const n1 = { ...resposta, andamento: conferirAndamento(resposta.andamento, chamado.comentarios) };
   const base = {
     numero: chamado.numero,
     prioridade: prioridadeDaMatriz(n1.impacto, n1.urgencia),
     prioridadeDeclarada: prioridadeDeclarada(chamado),
     n1,
   };
+  if (n1.andamento.estado === 'atendido') {
+    return {
+      ...base,
+      situacao: 'ja_atendido',
+      pendencias: ['Conferir a entrega registrada nos comentários e encerrar o chamado, ou reabrir o que faltar.'],
+      aprovacoes: [],
+      arquivosLidos: [],
+    };
+  }
   if (!n1.podeSeguir) {
     return { ...base, situacao: 'falta_informacao', pendencias: n1.informacaoFaltante, aprovacoes: [], arquivosLidos: [] };
   }

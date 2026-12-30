@@ -1,10 +1,10 @@
 // Dublês da triagem ITIL: agentes com respostas fixas e código em memória. Sem rede, git ou modelo.
 
 import { INSTRUCAO_N1, INSTRUCAO_N2, INSTRUCAO_N3, INSTRUCAO_REVISOR } from '../core/domain/agentesItil';
-import type { ChamadoItil } from '../core/domain/classificacaoItil';
+import type { ChamadoComComentarios } from '../core/domain/classificacaoItil';
 import type { BuscaDeCodigoPort, TurnoDeAgente } from '../core/ports/itilPorts';
 
-export function chamadoFalso(dados: Partial<ChamadoItil> = {}): ChamadoItil {
+export function chamadoFalso(dados: Partial<ChamadoComComentarios> = {}): ChamadoComComentarios {
   return {
     numero: 10,
     titulo: 'Relatório mostra data do dia seguinte',
@@ -12,6 +12,7 @@ export function chamadoFalso(dados: Partial<ChamadoItil> = {}): ChamadoItil {
     rotulos: [],
     criadoEm: '2026-12-01T12:00:00Z',
     url: 'https://exemplo.invalid/issues/10',
+    comentarios: [],
     ...dados,
   };
 }
@@ -19,7 +20,8 @@ export function chamadoFalso(dados: Partial<ChamadoItil> = {}): ChamadoItil {
 export const RESPOSTAS = {
   n1: {
     pratica: 'incidente', impacto: 'medio', urgencia: 'alto', servicoAfetado: 'Relatórios', resumo: 'Data errada à noite.',
-    justificativa: 'Atinge quem usa à noite.', relacionadas: [], podeSeguir: true, informacaoFaltante: [], termosDeBusca: ['gerarRelatorio'],
+    justificativa: 'Atinge quem usa à noite.', relacionadas: [], podeSeguir: true, informacaoFaltante: [],
+    andamento: { estado: 'nenhum', resumo: '', trecho: '' }, termosDeBusca: ['gerarRelatorio'],
   },
   n2: {
     causaRaiz: 'A data é calculada em UTC.', situacao: 'confirmada', confianca: 'alta',
