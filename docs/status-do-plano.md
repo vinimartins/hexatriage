@@ -90,6 +90,7 @@ Adotei os padrões abaixo para avançar sem bloquear o trabalho. Cada um pode se
 - Limite de tentativas contado no caso de uso (a transição zera o contador a cada etapa bem-sucedida, então não serve sozinha para contar).
 - PR sempre com `draft: true` no tipo; política de evidência antes de qualquer escrita; redação no título, corpo e commit.
 - `cli/processar-fila.ts` liga conector MCP **ou** spool JSONL da inbox Sentry, modelo real, GitHub e sandbox Docker ao caso de uso. Padrão `planejar`; `executar` exige `--confirmar` e só abre rascunho.
+- `npm run ponte:d1` leva os incidentes do D1 do Worker ao spool e à fila, só com leitura. Falta criar o token `D1 Read` e agendar.
 - `npm run fila:do-sentry` converte incidentes do spool em itens da fila, com caminhos candidatos derivados dos stack frames; incidente sem caminho seguro entra vazio para escalar.
 - Diagnóstico e patch usam o mesmo provedor selecionado por `HEXATRIAGE_PROVIDER`/`HEXATRIAGE_MODEL`; todo texto enviado passa pelo redator.
 - Orçamento compartilhado entre diagnóstico e patch: a chamada que excederia o teto nem chega ao provedor.
