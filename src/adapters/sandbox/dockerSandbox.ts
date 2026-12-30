@@ -17,6 +17,12 @@ import { caminhoSeguro, SandboxOps } from './sandboxRunner';
 // revisão explícita: uma tag móvel permitiria que o conteúdo da imagem mudasse sozinho.
 export const IMAGEM_PADRAO =
   'node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
+// A cópia descartável pertence ao usuário do host (mkdtemp: 0700).
+// Igualar a identidade numérica evita EACCES em runners cujo UID não é 1000.
+// Nunca execute o container como root, mesmo quando o host é root.
+export function usuarioSandbox(uid = process.getuid?.(), gid = process.getgid?.()): string {
+  return uid && uid > 0 && gid && gid > 0 ? `${uid}:${gid}` : '1000:1000';
+}
 const SAIDA_MAXIMA = 200_000;
 
 export interface DockerRunResult {
@@ -163,7 +169,7 @@ export class DockerSandboxOps implements SandboxOps {
       '--pids-limit',
       '256',
       '--user',
-      '1000:1000',
+      usuarioSandbox(),
       '--tmpfs',
       '/tmp:rw,size=256m',
       '-e',
