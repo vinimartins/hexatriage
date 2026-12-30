@@ -8,6 +8,9 @@ import {
   resultadoComErro,
   resumirAvaliacao,
   validarCaso,
+  validarConjunto,
+  parseLimite,
+  pontuarRanking,
 } from './diagnosisScoring';
 
 const casoBase: EvalCase = {
@@ -73,4 +76,24 @@ test('conjunto de avaliação versionado tem 10 casos válidos e ids únicos', (
   assert.equal(new Set(dados.casos.map((c) => c.id)).size, 10);
   const problemas = dados.casos.flatMap(validarCaso);
   assert.deepEqual(problemas, []);
+});
+
+test('ranking aceita causa e arquivo na terceira hipótese, mas não mistura posições', () => {
+  const errado = { rootCause: 'outra causa', blastRadiusFiles: ['a.ts'] };
+  const causa = { rootCause: 'duplicado', blastRadiusFiles: ['b.ts'] };
+  const certo = { rootCause: 'duplicado', blastRadiusFiles: ['a.ts'] };
+  assert.equal(pontuarRanking(casoBase, [errado, causa]).passou, false);
+  assert.equal(pontuarRanking(casoBase, [errado, causa, certo]).rank, 3);
+  assert.equal(pontuarRanking(casoBase, [errado, causa, errado, certo]).passou, false);
+});
+test('dataset rejeita vazio, formas inválidas, IDs e caminhos duplicados', () => {
+  for (const raw of [null, [], [null], [{...casoBase, chamado:null}], [{...casoBase, palavrasCausa:[' ']}], [{...casoBase, arquivos:[null,null]}], [{...casoBase, arquivos:[casoBase.arquivos[0],casoBase.arquivos[0]]}], [casoBase, casoBase]]) {
+    assert.ok(validarConjunto(raw).length > 0);
+  }
+  assert.deepEqual(validarConjunto([casoBase]), []);
+});
+test('limite inválido não é truncado nem promove uma amostra a conjunto completo', () => {
+  for (const raw of ['0','-1','1.5','2x','NaN','Infinity','11','']) assert.throws(() => parseLimite(raw,10));
+  assert.equal(parseLimite(undefined,10),10);
+  assert.equal(parseLimite('1',10),1);
 });

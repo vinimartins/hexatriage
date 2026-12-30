@@ -18,7 +18,7 @@ export interface IncidentStore {
   get(sourceEventId: string): Promise<NormalizedIncident | undefined>;
 }
 
-interface IncidentRow {
+export interface IncidentRow {
   source_event_id: string;
   issue_id: string;
   title: string;
@@ -42,7 +42,7 @@ function parseStackFrames(value: string): NormalizedIncident['stackFrames'] {
   }
 }
 
-function rowToIncident(row: IncidentRow): NormalizedIncident {
+export function rowToIncident(row: IncidentRow): NormalizedIncident {
   const incident: NormalizedIncident = {
     schema: 'hexaflow/incident/v1',
     source: 'sentry',

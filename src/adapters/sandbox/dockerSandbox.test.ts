@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DockerRunner, DockerSandboxOps, ehSegredo, IMAGEM_PADRAO } from './dockerSandbox';
+import { DockerRunner, DockerSandboxOps, ehSegredo, IMAGEM_PADRAO, usuarioSandbox } from './dockerSandbox';
 import { SandboxRunner } from './sandboxRunner';
 
 async function projetoDeExemplo(): Promise<string> {
@@ -55,7 +55,7 @@ test('argumentos do docker: sem rede, sem capacidades, limites e só o workspace
     assert.equal(par('--memory', '1g'), true);
     assert.equal(par('--cpus', '1'), true);
     assert.equal(par('--pids-limit', '256'), true);
-    assert.equal(par('--user', '1000:1000'), true);
+    assert.equal(par('--user', usuarioSandbox()), true);
     assert.ok(args.some((a) => a.startsWith('/tmp:rw')));
     assert.equal(par('--tmpfs', '/tmp:rw,size=256m'), true);
     assert.ok(args.includes(IMAGEM_PADRAO));
@@ -123,14 +123,23 @@ function dockerDisponivel(): boolean {
   }
 }
 
-// Smoke real: só roda com HEXATRIAGE_SMOKE_DOCKER=1 (o CI define). Depende de um host com disco
-// saudável; em máquina sobrecarregada o container leva minutos e o teste não diz nada sobre o código.
+test('sandbox adapta UID/GID do host sem executar como root', () => {
+  assert.equal(usuarioSandbox(1001, 1002), '1001:1002');
+  assert.equal(usuarioSandbox(0, 0), '1000:1000');
+  assert.equal(usuarioSandbox(1001, 0), '1000:1000');
+});
+
+// Sem opt-in o smoke é omitido localmente; com opt-in falta de Docker/imagem é falha.
 const smokeHabilitado = process.env.HEXATRIAGE_SMOKE_DOCKER === '1';
-test('smoke real: testes do projeto passam dentro do container', { skip: !smokeHabilitado && 'defina HEXATRIAGE_SMOKE_DOCKER=1' || (!dockerDisponivel() && 'docker ou imagem ausentes') }, async () => {
+test('smoke real: testes do projeto passam dentro do container', { skip: !smokeHabilitado && 'defina HEXATRIAGE_SMOKE_DOCKER=1' }, async () => {
+  assert.ok(dockerDisponivel(), 'Docker e imagem fixada são obrigatórios no smoke');
   const projeto = await projetoDeExemplo();
   const ops = new DockerSandboxOps({ projectDir: projeto, workRoot: tmpdir() });
   try {
-    const r = await new SandboxRunner(ops, { testCommand: ['npm', 'test'], timeoutMs: 120_000 }).verify([
+    const runner = new SandboxRunner(ops, { testCommand: ['npm', 'test'], timeoutMs: 120_000 });
+    const falha = await runner.verify([{ path: 'src/a.test.js', content: "const t=require('node:test');const a=require('node:assert');t('regressao',()=>a.equal(1,2));\n" }]);
+    assert.equal(falha.passed, false, 'patch regressivo deve falhar');
+    const r = await runner.verify([
       { path: 'src/a.test.js', content: "const t=require('node:test');const a=require('node:assert');t('novo',()=>a.equal(2,2));\n" },
     ]);
     assert.equal(r.passed, true, r.summary);
