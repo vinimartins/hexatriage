@@ -155,3 +155,10 @@ test('patch que adiciona teste continua até o PR', async () => {
   assert.equal(resultado.status, 'pr_opened');
   assert.equal(pullRequests.abertos.length, 1);
 });
+
+test('snapshot exige evidência correspondente antes de escrever', async () => {
+  const { deps, repository } = montar({baseSha:'a'.repeat(40)});
+  const r = await runTriage({ticketId:'CH-7',candidatePaths:Object.keys(arquivos)},deps);
+  assert.equal(r.status,'escalated');
+  assert.equal(repository.branches.length,0);
+});

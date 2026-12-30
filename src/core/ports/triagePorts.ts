@@ -23,12 +23,25 @@ export interface FileChange {
 }
 
 /** O HexaTriage só abre rascunho: `draft` é literal `true`, e não existe caminho para merge. */
+export interface SnapshotBinding {
+  baseSha: string;
+  patchSha256: string;
+  candidates: FileChange[];
+}
+
+export interface VerificationEvidence {
+  baseSha: string;
+  patchSha256: string;
+  checks: Array<{ name: string; exitCode: number; durationMs: number; outputSha256: string; timedOut: boolean }>;
+}
+
 export interface PullRequestDraft {
   branch: string;
   baseRef: string;
   title: string;
   body: string;
   draft: true;
+  evidence?: VerificationEvidence;
 }
 
 export interface PullRequestPort {
@@ -37,7 +50,7 @@ export interface PullRequestPort {
 
 /** Aplica o patch em um ambiente isolado e roda os testes do projeto. Nunca toca o repositório real. */
 export interface SandboxPort {
-  verify(patch: FileChange[]): Promise<{ passed: boolean; summary: string }>;
+  verify(patch: FileChange[], binding?: SnapshotBinding): Promise<{ passed: boolean; summary: string; evidence?: VerificationEvidence }>;
 }
 
 export interface LanguageModelPort {

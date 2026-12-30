@@ -8,9 +8,10 @@
 
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile, readFile, realpath, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, resolve, sep, basename } from 'node:path';
+import { dirname, relative, resolve, sep, basename } from 'node:path';
+import { materializarSnapshot } from './gitSnapshot';
 import { caminhoSeguro, SandboxOps } from './sandboxRunner';
 
 // Imagem fixada por digest (node:22-bookworm-slim em 2026-12-07). Trocar exige
@@ -110,6 +111,8 @@ export interface DockerSandboxOptions {
   /** Onde criar os workspaces descartáveis. Padrão: diretório temporário do sistema. */
   workRoot?: string;
   runner?: DockerRunner;
+  /** Tamanho máximo do snapshot fixado por commit. Padrão: 100 MB. */
+  maxSnapshotBytes?: number;
 }
 
 export class DockerSandboxOps implements SandboxOps {
@@ -117,17 +120,29 @@ export class DockerSandboxOps implements SandboxOps {
   private readonly image: string;
   private readonly workRoot: string;
   private readonly runner: DockerRunner;
+  private readonly maxSnapshotBytes?: number;
+  private readonly snapshots = new Set<string>();
 
   constructor(options: DockerSandboxOptions) {
     this.projectDir = resolve(options.projectDir);
     this.image = options.image ?? IMAGEM_PADRAO;
     this.workRoot = resolve(options.workRoot ?? tmpdir());
     this.runner = options.runner ?? executarDocker();
+    this.maxSnapshotBytes = options.maxSnapshotBytes;
   }
 
-  async prepareWorkspace(): Promise<string> {
+  async prepareWorkspace(baseSha?: string): Promise<string> {
     const dir = await mkdtemp(resolve(this.workRoot, 'hexa-sbx-'));
-    await cp(this.projectDir, dir, {
+    try {
+      if (baseSha) {
+        await materializarSnapshot(this.projectDir, dir, baseSha, {
+          excluir: nome => EXCLUIDOS_DA_COPIA.has(nome) || ehSegredo(nome),
+          maxBytes: this.maxSnapshotBytes,
+        });
+        this.snapshots.add(dir);
+        return dir;
+      }
+      await cp(this.projectDir, dir, {
       recursive: true,
       filter: (origem) => {
         const nome = basename(origem);
@@ -135,7 +150,26 @@ export class DockerSandboxOps implements SandboxOps {
         return true;
       },
     });
-    return dir;
+      return dir;
+    } catch (error) {
+      await rm(dir,{recursive:true,force:true});
+      throw error;
+    }
+  }
+
+  async readFile(dir: string, path: string): Promise<string> {
+    if (!caminhoSeguro(path)) throw new Error('Caminho inseguro recusado.');
+    const dest = resolve(dir,path);
+    const st = await lstat(dest);
+    if (!st.isFile() || st.isSymbolicLink()) throw new Error('Arquivo não regular.');
+    await this.recusarPastaPorLink(dir,dest);
+    return readFile(dest,'utf8');
+  }
+
+  /** O lstat só enxerga o último trecho do caminho; aqui a pasta inteira é conferida. */
+  private async recusarPastaPorLink(dir: string, destino: string): Promise<void> {
+    const esperado = resolve(await realpath(dir), relative(resolve(dir), dirname(destino)));
+    if (await realpath(dirname(destino)) !== esperado) throw new Error('Caminho passa por link simbólico.');
   }
 
   async writeFile(dir: string, path: string, content: string): Promise<void> {
@@ -143,6 +177,11 @@ export class DockerSandboxOps implements SandboxOps {
     const raiz = resolve(dir);
     const destino = resolve(raiz, path);
     if (!destino.startsWith(raiz + sep)) throw new Error('Caminho fora do workspace recusado.');
+    if (this.snapshots.has(dir)) {
+      const st = await lstat(destino);
+      if (!st.isFile() || st.isSymbolicLink()) throw new Error('Patch exige arquivo regular existente.');
+      await this.recusarPastaPorLink(raiz, destino);
+    }
     await mkdir(dirname(destino), { recursive: true });
     await writeFile(destino, content, 'utf8');
   }
@@ -177,7 +216,7 @@ export class DockerSandboxOps implements SandboxOps {
       '-e',
       'npm_config_cache=/tmp/.npm',
       '-v',
-      `${dir}:/work`,
+      `${dir}:/work${this.snapshots.has(dir) ? ":ro" : ""}`,
       '-w',
       '/work',
       this.image,
@@ -194,5 +233,6 @@ export class DockerSandboxOps implements SandboxOps {
       throw new Error('Remoção recusada: caminho fora dos workspaces da sandbox.');
     }
     await rm(alvo, { recursive: true, force: true });
+    this.snapshots.delete(dir);
   }
 }

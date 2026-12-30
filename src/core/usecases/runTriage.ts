@@ -13,6 +13,7 @@ import {
   TriageState,
 } from '../domain/itilTriage';
 import { evaluatePullRequestEvidence, PullRequestPolicyViolation } from '../domain/pullRequestPolicy';
+import { patchIdentity } from '../domain/patchIdentity';
 import { evaluateTestIntegrity } from '../domain/testIntegrity';
 import type {
   FileChange,
@@ -23,6 +24,7 @@ import type {
   SandboxPort,
   Ticket,
   TicketSourcePort,
+  VerificationEvidence,
 } from '../ports/triagePorts';
 
 export interface TriageDependencies {
@@ -34,6 +36,8 @@ export interface TriageDependencies {
   /** Redação aplicada ao que sai para fora (corpo do PR, título, mensagem de commit). */
   redact: (text: string) => string;
   baseRef?: string;
+  /** SHA resolvido pelo runtime antes de qualquer leitura; obrigatório no CLI real. */
+  baseSha?: string;
 }
 
 export interface TriageInput {
@@ -77,18 +81,25 @@ function corpoDoPr(args: {
   blastRadius: string[];
   sandboxSummary: string;
   redact: (t: string) => string;
+  evidence?: VerificationEvidence;
 }): string {
   return [
-    `Chamado: ${args.ticket.id}`,
+    `Chamado: ${args.redact(args.ticket.id)}`,
     '',
     '## Causa raiz (RCA)',
     args.redact(args.rootCause),
     '',
     '## Blast radius',
-    ...args.blastRadius.map((p) => `- \`${p}\``),
+    ...args.blastRadius.map((p) => `- \`${args.redact(p)}\``),
     '',
     '## Verificação na sandbox',
     args.redact(args.sandboxSummary),
+    ...(args.evidence ? [
+      '', '## Identidade da validação',
+      `Base SHA: ${args.evidence.baseSha}`,
+      `Patch SHA-256: ${args.evidence.patchSha256}`,
+      ...args.evidence.checks.map(c => `- ${args.redact(c.name)}: exit=${c.exitCode}; duração=${c.durationMs}ms; saída SHA-256=${c.outputSha256}`),
+    ] : []),
     '',
     '## Limitações',
     '- Patch gerado automaticamente a partir de um diagnóstico heurístico; não substitui análise humana.',
@@ -130,13 +141,14 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
   // a cada etapa bem-sucedida, e o LOOP passa por uma etapa dessas antes de tentar de novo.
   let patch: FileChange[] = [];
   let resumoSandbox = '';
+  let evidence: VerificationEvidence | undefined;
   let falhas = 0;
   for (;;) {
     if (state.tier === 'LOOP') state = transitionTriage(state, 'passed'); // LOOP volta para N2
 
     const proposto = await deps.model.proposePatch(diagnostico.rootCause, arquivos);
     const fora = proposto.filter((f) => !diagnostico.blastRadiusFiles.includes(f.path));
-    if (proposto.length === 0 || fora.length > 0) {
+    if (proposto.length === 0 || fora.length > 0 || new Set(proposto.map(f=>f.path)).size !== proposto.length) {
       falhas += 1;
       if (falhas >= MAX_TRIAGE_FAILURES) {
         return escalate(state, `patch inválido após ${falhas} tentativas: ${fora.length > 0 ? 'arquivos fora do escopo' : 'patch vazio'}`);
@@ -159,7 +171,15 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
     }
 
     state = transitionTriage(state, 'passed'); // N3
-    const veredito = await deps.sandbox.verify(proposto);
+    const binding = deps.baseSha ? { baseSha: deps.baseSha, patchSha256: patchIdentity(proposto), candidates: arquivos } : undefined;
+    const veredito = await deps.sandbox.verify(proposto, binding);
+    if (binding && veredito.passed && (!veredito.evidence ||
+        veredito.evidence.baseSha !== binding.baseSha ||
+        veredito.evidence.patchSha256 !== binding.patchSha256 ||
+        !veredito.evidence.checks.length ||
+        veredito.evidence.checks.some(c => c.exitCode !== 0 || c.timedOut))) {
+      return escalate(state, 'evidência de snapshot/patch ausente ou divergente');
+    }
     if (!veredito.passed) {
       falhas += 1;
       if (falhas >= MAX_TRIAGE_FAILURES) {
@@ -169,6 +189,7 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
       continue;
     }
 
+    evidence = veredito.evidence;
     patch = proposto;
     resumoSandbox = veredito.summary;
     state = transitionTriage(state, 'passed'); // PR
@@ -186,7 +207,7 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
     return escalate(state, 'evidência de PR incompleta', politica.violations);
   }
 
-  const branch = `hexatriage/${slug(ticket.id) || 'chamado'}`;
+  const branch = `hexatriage/${slug(ticket.id) || 'chamado'}${evidence ? '-' + evidence.baseSha.slice(0,12) + '-' + evidence.patchSha256.slice(0,16) : ''}`;
   const baseRef = deps.baseRef ?? 'main';
   const titulo = deps.redact(`fix: ${ticket.title}`);
   const draft: PullRequestDraft = {
@@ -199,8 +220,10 @@ export async function runTriage(input: TriageInput, deps: TriageDependencies): P
       blastRadius: diagnostico.blastRadiusFiles,
       sandboxSummary: resumoSandbox,
       redact: deps.redact,
+      evidence,
     }),
     draft: true,
+    ...(evidence ? { evidence } : {}),
   };
 
   await deps.repository.createBranch(branch, baseRef);

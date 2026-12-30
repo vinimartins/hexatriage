@@ -79,14 +79,14 @@ async function processarItem(
     );
 
     if (desfecho.status === 'escalated') {
-      return { ticketId: item.ticketId, status: 'escalado', detalhe: desfecho.reason };
+      return { ticketId: item.ticketId, status: 'escalado', detalhe: options.deps.redact(desfecho.reason) };
     }
     if (planejar) {
-      return { ticketId: item.ticketId, status: 'planejado', detalhe: `PR que seria aberto: ${desfecho.url}` };
+      return { ticketId: item.ticketId, status: 'planejado', detalhe: `PR que seria aberto: ${desfecho.url}`, ...(desfecho.draft.evidence ? {evidence:desfecho.draft.evidence} : {}) };
     }
-    return { ticketId: item.ticketId, status: 'pr_aberto', detalhe: desfecho.url };
+    return { ticketId: item.ticketId, status: 'pr_aberto', detalhe: desfecho.url, ...(desfecho.draft.evidence ? {evidence:desfecho.draft.evidence} : {}) };
   } catch (erro) {
     const motivo = erro instanceof Error ? erro.message : 'falha desconhecida';
-    return { ticketId: item.ticketId, status: 'erro', detalhe: motivo };
+    return { ticketId: item.ticketId, status: 'erro', detalhe: options.deps.redact(motivo) };
   }
 }
