@@ -4,6 +4,7 @@
 //   npm run triagem:itil -- <config.json> --agentes            agentes nos próximos chamados da fila
 //   npm run triagem:itil -- <config.json> --issues 12,34       agentes nos chamados indicados
 //   npm run triagem:itil -- <config.json> --publicar 12,34 --confirmar   comenta dossiês já revisados
+//   npm run triagem:itil -- <config.json> --missao 12          pedido pronto para o SMITH, sem modelo e sem envio
 //
 // Triar nunca escreve no GitHub. Publicar é um comando à parte e só usa dossiês já gravados.
 
@@ -16,7 +17,7 @@ import { BuscaGit, gitNoDiretorio } from '../src/adapters/codigo/buscaGit';
 import { GitHubIssues } from '../src/adapters/github/githubIssues';
 import { ModelBudget } from '../src/adapters/llm/budget';
 import { limitsFromEnv } from '../src/adapters/llm/limits';
-import { createCompletionModel, selectionFromEnv } from '../src/adapters/llm/modelFactory';
+import { createCompletionModel, selecaoDoN1, selectionFromEnv } from '../src/adapters/llm/modelFactory';
 import { METAS_PADRAO, type ChamadoComComentarios, type ChamadoItil, type GatilhoDeAprovacao } from '../src/core/domain/classificacaoItil';
 import {
   candidatosAosAgentes,
@@ -24,9 +25,12 @@ import {
   NOME_SITUACAO,
   renderDossie,
   renderPainel,
+  type LinhaDaFila,
   type Metas,
 } from '../src/core/usecases/relatorioItil';
 import { triarItil, type Dossie } from '../src/core/usecases/triarItil';
+import { pedidoDeMissao } from '../src/core/usecases/pedidoDeMissao';
+import { INSTRUCAO_N1 } from '../src/core/domain/agentesItil';
 import { redactSensitiveData } from '../src/oss/piiRedactor';
 import type { TurnoDeAgente } from '../src/core/ports/itilPorts';
 import { lerArgumento } from './args';
@@ -168,14 +172,39 @@ async function publicar(numeros: number[], confirmar: boolean, saida: string, is
   }
 }
 
+/** Confere que o dossiê ainda vale e que ninguém começou o trabalho antes de gerar o pedido. */
+async function gerarMissoes(numeros: number[], fila: LinhaDaFila[], saida: string, issues: GitHubIssues): Promise<void> {
+  const registrados = lerRegistrados(saida);
+  for (const numero of numeros) {
+    const linha = fila.find((l) => l.chamado.numero === numero);
+    const registrado = registrados.get(numero);
+    if (!linha) throw new Error(`#${numero} não está entre as issues abertas.`);
+    if (!registrado) throw new Error(`Sem dossiê gravado para #${numero}.`);
+    if (linha.emAndamento.length > 0) throw new Error(`#${numero} já tem PR aberto: ${linha.emAndamento.map((n) => `#${n}`).join(', ')}.`);
+    const impressao = impressaoDoChamado({ ...linha.chamado, comentarios: await issues.comentarios(numero) });
+    if (impressao !== registrado.impressao) throw new Error(`#${numero} mudou depois do dossiê: rode --issues ${numero} antes.`);
+    const { pedido, retiradas } = pedidoDeMissao(linha.chamado, registrado.dossie, impressao);
+    for (const linhaRetirada of retiradas) console.error(`#${numero}: linha fora do pedido, porque o SMITH recusa: ${mascarar(linhaRetirada)}`);
+    const arquivo = join(saida, `missao-${numero}.json`);
+    const seguro = { ...pedido, objetivo: mascarar(pedido.objetivo), criteriosAceite: pedido.criteriosAceite.map(mascarar) };
+    gravar(arquivo, `${JSON.stringify(seguro, null, 2)}\n`);
+    console.log(`#${numero}: pedido em ${arquivo}. Nada foi enviado ao SMITH.`);
+  }
+}
+
 async function executarAgentes(alvos: ChamadoComComentarios[], abertos: ChamadoItil[], config: ConfigItil, refazer: boolean): Promise<boolean> {
   const limites = limitsFromEnv(process.env);
   const orcamento = new ModelBudget({ maxCalls: limites.maxCalls, maxTotalTokens: limites.maxTotalTokens });
-  const modelo = createCompletionModel(selectionFromEnv(process.env), {
+  const consumo = { n1: 0, demais: 0 };
+  const criar = (selecao: ReturnType<typeof selectionFromEnv>, papel: keyof typeof consumo) => createCompletionModel(selecao, {
     budget: orcamento,
+    onUsage: (uso) => (consumo[papel] += uso.inputTokens + uso.outputTokens),
     // Os padrões dos provedores (1.024 tokens, 60 s) são de diagnóstico curto e cortariam uma solução.
     limit: { timeoutMs: limites.timeoutMs ?? 300_000, maxOutputTokens: limites.maxOutputTokens ?? 8_000 },
   });
+  const principal = selectionFromEnv(process.env);
+  const modelo = criar(principal, 'demais');
+  const modeloN1 = criar(selecaoDoN1(process.env, principal), 'n1');
   const codigo = new BuscaGit(gitNoDiretorio(config.codigo.diretorio), config.codigo);
   const fila = [...alvos];
   let falhasSeguidas = 0;
@@ -187,7 +216,7 @@ async function executarAgentes(alvos: ChamadoComComentarios[], abertos: ChamadoI
       if (refazer) rmSync(turnos, { recursive: true, force: true });
       try {
         const dossie = await triarItil(chamado, abertos, {
-          agente: comRetomada((instrucao, dados) => modelo.complete(instrucao, mascarar(dados)), turnos),
+          agente: comRetomada((instrucao, dados) => (instrucao === INSTRUCAO_N1 ? modeloN1 : modelo).complete(instrucao, mascarar(dados)), turnos),
           codigo,
           gatilhos: config.aprovacoes,
           aoAvancar: (etapa) => console.error(`#${numero} ${etapa}`),
@@ -211,14 +240,14 @@ async function executarAgentes(alvos: ChamadoComComentarios[], abertos: ChamadoI
   };
   await Promise.all(Array.from({ length: Math.min(EM_PARALELO, alvos.length) }, atender));
   const { calls, tokens } = orcamento.snapshot();
-  console.error(`Consumo: ${calls} chamada(s) ao modelo, ${tokens} tokens.`);
+  console.error(`Consumo: ${calls} chamada(s) ao modelo, ${tokens} tokens (N1: ${consumo.n1}; demais agentes: ${consumo.demais}).`);
   return !houveFalha;
 }
 
 export async function main(argv: string[]): Promise<number> {
   const [arquivo] = argv;
   if (!arquivo || arquivo.startsWith('--')) {
-    console.error('Uso: npm run triagem:itil -- <config.json> [--agentes | --issues 1,2] [--refazer] | --publicar 1,2 [--confirmar]');
+    console.error('Uso: npm run triagem:itil -- <config.json> [--agentes | --issues 1,2] [--refazer] | --publicar 1,2 [--confirmar] | --missao 1');
     return 2;
   }
   const caminho = resolve(arquivo);
@@ -233,7 +262,12 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const abertos = await issues.abertos();
-  const fila = classificarFila(abertos, config.rotulosDeImpedimento);
+  const fila = classificarFila(abertos, config.rotulosDeImpedimento, await issues.pullRequestsAbertos());
+  const paraMissao = lerArgumento(argv, '--missao');
+  if (paraMissao) {
+    await gerarMissoes(lerNumeros(paraMissao), fila, config.saida, issues);
+    return 0;
+  }
   const indicados = lerArgumento(argv, '--issues');
   let sucesso = true;
   if (indicados || argv.includes('--agentes')) {

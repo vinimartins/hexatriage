@@ -1,7 +1,7 @@
 // Issues do GitHub como fila de chamados. Lê a fila e, só quando o operador manda, mantém um único
 // comentário de dossiê por issue. Não altera rótulos, título, corpo nem estado de nenhuma issue.
 
-import type { ChamadoItil, ComentarioItil } from '../../core/domain/classificacaoItil';
+import type { ChamadoItil, ComentarioItil, PullRequestAberto } from '../../core/domain/classificacaoItil';
 import type { CentralDeChamadosPort } from '../../core/ports/itilPorts';
 import { GitHubError, type FetchLike } from './githubAdapter';
 
@@ -18,6 +18,7 @@ interface IssueDaApi {
   created_at: string;
   html_url: string;
   pull_request?: unknown;
+  draft?: boolean;
 }
 
 interface ComentarioDaApi {
@@ -33,6 +34,7 @@ const EQUIPE = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
 export class GitHubIssues implements CentralDeChamadosPort {
   private readonly base: string;
+  private lista?: Promise<IssueDaApi[]>;
 
   constructor(
     owner: string,
@@ -71,8 +73,20 @@ export class GitHubIssues implements CentralDeChamadosPort {
     throw new Error(`Mais de ${MAX_PAGINAS * POR_PAGINA} registros em ${caminho.split('?')[0]}.`);
   }
 
+  /** A API devolve issues e pull requests na mesma lista: uma leitura serve aos dois. */
+  private abertosDaApi(): Promise<IssueDaApi[]> {
+    this.lista ??= this.paginas<IssueDaApi>(`${this.base}/issues?state=open`);
+    return this.lista;
+  }
+
+  async pullRequestsAbertos(): Promise<PullRequestAberto[]> {
+    return (await this.abertosDaApi())
+      .filter((i) => i.pull_request)
+      .map((i) => ({ numero: i.number, titulo: i.title, corpo: i.body ?? '', rascunho: i.draft === true }));
+  }
+
   async abertos(): Promise<ChamadoItil[]> {
-    const issues = await this.paginas<IssueDaApi>(`${this.base}/issues?state=open`);
+    const issues = await this.abertosDaApi();
     return issues
       .filter((i) => !i.pull_request)
       .map((i) => ({

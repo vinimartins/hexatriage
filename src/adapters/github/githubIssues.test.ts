@@ -65,3 +65,10 @@ test('comentários: marca quem é da equipe e ignora vazios e dossiês desta fer
   ]);
   assert.deepEqual(chamadas, [{ metodo: 'GET', caminho: '/repos/dono/repo/issues/3/comments' }]);
 });
+
+test('pull requests abertos saem da mesma leitura das issues', async () => {
+  const { issues, chamadas } = cliente(() => [issue(1), issue(2, { pull_request: {}, draft: true, body: 'Refs #1' })]);
+  assert.deepEqual((await issues.abertos()).map((i) => i.numero), [1]);
+  assert.deepEqual(await issues.pullRequestsAbertos(), [{ numero: 2, titulo: 't2', corpo: 'Refs #1', rascunho: true }]);
+  assert.equal(chamadas.length, 1);
+});

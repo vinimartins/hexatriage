@@ -3,10 +3,12 @@
 import type { Dossie } from './triarItil';
 import {
   chamadoDeOrigem,
+  pullRequestsPorChamado,
   situacaoDaMeta,
   triarPorRegras,
   type ChamadoItil,
   type MetaDeAtendimento,
+  type PullRequestAberto,
   type TriagemN1,
 } from '../domain/classificacaoItil';
 import type { TicketPriority } from '../domain/triageClassification';
@@ -120,18 +122,22 @@ export interface LinhaDaFila {
   triagem: TriagemN1;
   origem?: number;
   impedimentos: string[];
+  /** Pull requests abertos que citam o chamado. */
+  emAndamento: number[];
 }
 
 const ORDEM: Record<TicketPriority, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
 
 /** Classifica a fila inteira por regras, sem modelo, e ordena por prioridade e idade. */
-export function classificarFila(chamados: ChamadoItil[], rotulosDeImpedimento: string[]): LinhaDaFila[] {
+export function classificarFila(chamados: ChamadoItil[], rotulosDeImpedimento: string[], prs: PullRequestAberto[] = []): LinhaDaFila[] {
+  const porChamado = pullRequestsPorChamado(prs);
   return chamados
     .map((chamado) => ({
       chamado,
       triagem: triarPorRegras(chamado),
       origem: chamadoDeOrigem(chamado),
       impedimentos: chamado.rotulos.filter((r) => rotulosDeImpedimento.includes(r)),
+      emAndamento: (porChamado.get(chamado.numero) ?? []).map((pr) => pr.numero),
     }))
     .sort(
       (a, b) =>
@@ -140,9 +146,9 @@ export function classificarFila(chamados: ChamadoItil[], rotulosDeImpedimento: s
     );
 }
 
-/** Fila para os agentes: fora os impedidos e as continuações, que se resolvem pela issue de origem. */
+/** Fila para os agentes: fora os impedidos, os que já têm PR aberto e as continuações, que se resolvem pela issue de origem. */
 export function candidatosAosAgentes(fila: LinhaDaFila[]): ChamadoItil[] {
-  return fila.filter((l) => l.impedimentos.length === 0 && l.origem === undefined).map((l) => l.chamado);
+  return fila.filter((l) => l.impedimentos.length === 0 && l.emAndamento.length === 0 && l.origem === undefined).map((l) => l.chamado);
 }
 
 export interface EntradaDoPainel {
@@ -174,6 +180,7 @@ export function renderPainel({ repositorio, geradoEm, fila, dossies, metas }: En
     '',
     `- Declarados P0 ou P1 por quem abriu: ${conta((l) => l.triagem.prioridadeDeclarada === 'P0' || l.triagem.prioridadeDeclarada === 'P1')}.`,
     `- Continuações de outra issue: ${conta((l) => l.origem !== undefined)}.`,
+    `- Já com pull request aberto: ${conta((l) => l.emAndamento.length > 0)}.`,
     `- Parados por rótulo de impedimento: ${conta((l) => l.impedimentos.length > 0)}.`,
     ...secao(
       'Dossiês dos agentes',
@@ -193,7 +200,7 @@ export function renderPainel({ repositorio, geradoEm, fila, dossies, metas }: En
       '| :--- | :--- | :--- | :--- | ---: | :--- | :--- |',
       ...fila.map((l) => {
         const idade = Math.floor(situacaoDaMeta(l.chamado.criadoEm, metas[l.triagem.prioridade], geradoEm).idadeHoras / 24);
-        const observacao = [l.origem !== undefined ? `continua #${l.origem}` : '', ...l.impedimentos].filter(Boolean).join(', ');
+        const observacao = [l.origem !== undefined ? `continua #${l.origem}` : '', ...l.emAndamento.map((n) => `PR #${n} aberto`), ...l.impedimentos].filter(Boolean).join(', ');
         return `| [#${l.chamado.numero}](${l.chamado.url}) | ${l.triagem.prioridade} | ${l.triagem.prioridadeDeclarada ?? ''} | ${NOME_PRATICA[l.triagem.pratica]} | ${idade} | ${observacao} | ${celula(l.chamado.titulo)} |`;
       }),
     ]),

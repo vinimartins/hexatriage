@@ -55,6 +55,15 @@ export function selectionFromEnv(env: NodeJS.ProcessEnv): ModelSelection {
   return { provider, model, baseUrl };
 }
 
+/** N1 só classifica texto: pode usar um modelo menor. Sem as variáveis, usa o modelo principal. */
+export function selecaoDoN1(env: NodeJS.ProcessEnv, principal: ModelSelection): ModelSelection {
+  const provider = env.HEXATRIAGE_N1_PROVIDER?.trim();
+  const model = env.HEXATRIAGE_N1_MODEL?.trim();
+  if (!provider && !model) return principal;
+  if (!model) throw new Error('Defina HEXATRIAGE_N1_MODEL junto com HEXATRIAGE_N1_PROVIDER.');
+  return selectionFromEnv({ ...env, HEXATRIAGE_PROVIDER: provider || principal.provider, HEXATRIAGE_MODEL: model });
+}
+
 type ProviderModel = DiagnosisModel & CompletionModel;
 
 /** Instancia o provedor escolhido, sem nenhum wrapper de redação. */

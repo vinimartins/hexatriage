@@ -151,3 +151,26 @@ test('todos os agentes recebem os comentários, e os caminhos citados neles são
     assert.match(dados, /existem no repositório: src\/fuso\.ts/);
   }
 });
+
+test('N3 e revisor recebem só os arquivos da causa, recortados em volta da evidência', async () => {
+  const enchimento = Array.from({ length: 1500 }, (_, i) => `// linha de enchimento ${i}`).join('\n');
+  const grande = `${enchimento}\n${ARQUIVOS['src/relatorio.ts']}${enchimento}`;
+  const amplo = new CodigoFalso({ 'src/relatorio.ts': grande, 'src/outro.ts': 'gerarRelatorio();\n'.repeat(1500) });
+  const { agente, turnos } = agentesFalsos();
+  await triarItil(chamadoFalso(), [], { agente, codigo: amplo, gatilhos });
+  const [, n2, n3, revisor] = turnos;
+  assert.match(n2.dados, /<arquivo caminho="src\/outro\.ts">/);
+  for (const { dados } of [n3, revisor]) {
+    assert.match(dados, /toISOString\(\)\.slice\(0, 10\);\n}/);
+    assert.doesNotMatch(dados, /<arquivo caminho="src\/outro\.ts">/);
+    assert.match(dados, /não mostrados aqui: src\/outro\.ts/);
+    assert.ok(dados.length < n2.dados.length / 2);
+  }
+});
+
+test('chamado com pull request aberto sai da fila dos agentes e aparece no painel', () => {
+  const pr = { numero: 90, titulo: 'Corrige data', corpo: 'Refs #10, #11. Parecido com #12.', rascunho: true };
+  const fila = classificarFila([10, 11, 12].map((numero) => chamadoFalso({ numero })), [], [pr]);
+  assert.deepEqual(candidatosAosAgentes(fila).map((c) => c.numero), [12]);
+  assert.match(renderPainel({ repositorio: 'a/b', geradoEm: new Date(), fila, dossies: [], metas: METAS_PADRAO }), /PR #90 aberto/);
+});
