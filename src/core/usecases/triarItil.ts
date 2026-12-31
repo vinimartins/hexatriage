@@ -62,13 +62,20 @@ export interface DependenciasItil {
 
 const MAX_CORPO = 16_000;
 const MAX_POR_ARQUIVO = 14_000;
-const MAX_CONTEXTO = 70_000;
+/** Primeira leitura do N2. Se faltar prova, ele pede o que falta em vez de receber tudo de saída. */
+const MAX_CONTEXTO_INICIAL = 36_000;
+const MAX_CONTEXTO = 50_000;
+/** N3 e revisor partem da causa já provada: só os arquivos dela, em volta dos trechos. */
+const MAX_CONTEXTO_DA_SOLUCAO = 24_000;
+const MAX_POR_ARQUIVO_DA_SOLUCAO = 8_000;
 const MAX_ARQUIVOS = 8;
 const MAX_POR_LEITURA = 6;
 const MAX_LEITURAS_EXTRAS = 2;
 const MAX_NA_LISTA = 60;
 const MAX_REVISOES = 2;
 const LINHAS_EM_VOLTA = 30;
+/** Mais folga em volta da causa: é ali que a mudança será escrita. */
+const LINHAS_EM_VOLTA_DA_CAUSA = 80;
 
 /** Chama o agente e valida a resposta; uma resposta fora do contrato ganha uma segunda chance. */
 async function turno<T>(agente: TurnoDeAgente, instrucao: string, dados: string, ler: (bruto: string) => T): Promise<T> {
@@ -88,7 +95,7 @@ export function caminhosCitados(corpo: string): string[] {
 }
 
 /** Arquivo inteiro quando cabe; senão, janelas em volta das linhas que citam os termos. */
-export function recortar(conteudo: string, termos: string[], maximo: number): string {
+export function recortar(conteudo: string, termos: string[], maximo: number, emVolta = LINHAS_EM_VOLTA): string {
   if (conteudo.length <= maximo) return conteudo;
   const linhas = conteudo.split('\n');
   const alvos = termos.map((t) => t.toLowerCase());
@@ -96,7 +103,7 @@ export function recortar(conteudo: string, termos: string[], maximo: number): st
   let tamanho = 0;
   const acertos = linhas.flatMap((l, i) => (alvos.some((a) => l.toLowerCase().includes(a)) ? [i] : []));
   for (const acerto of acertos.length > 0 ? acertos : [0]) {
-    for (let i = Math.max(0, acerto - LINHAS_EM_VOLTA); i <= Math.min(linhas.length - 1, acerto + LINHAS_EM_VOLTA); i += 1) {
+    for (let i = Math.max(0, acerto - emVolta); i <= Math.min(linhas.length - 1, acerto + emVolta); i += 1) {
       if (incluidas.has(i)) continue;
       tamanho += linhas[i].length + 1;
       if (tamanho > maximo) break;
@@ -110,16 +117,32 @@ export function recortar(conteudo: string, termos: string[], maximo: number): st
     .join('\n');
 }
 
-function blocosDeCodigo(arquivos: ArquivoEncontrado[], termos: string[]): string {
-  let restante = MAX_CONTEXTO;
+function blocosDeCodigo(
+  arquivos: ArquivoEncontrado[],
+  termos: string[],
+  maximo = MAX_CONTEXTO,
+  porArquivo = MAX_POR_ARQUIVO,
+  emVolta = LINHAS_EM_VOLTA
+): string {
+  let restante = maximo;
   const blocos: string[] = [];
   for (const arquivo of arquivos) {
     if (restante < 500) break;
-    const recorte = recortar(arquivo.content, termos, Math.min(MAX_POR_ARQUIVO, restante));
+    const recorte = recortar(arquivo.content, termos, Math.min(porArquivo, restante), emVolta);
     restante -= recorte.length;
     blocos.push(bloco('arquivo', recorte, ` caminho="${arquivo.path}"`));
   }
   return blocos.join('\n\n') || '(nenhum arquivo relevante encontrado no código)';
+}
+
+/** Contexto do N3 e do revisor: arquivos com evidência conferida primeiro, depois os demais afetados. */
+export function codigoDaSolucao(arquivos: ArquivoEncontrado[], n2: Pick<RespostaN2, 'arquivosAfetados'> & { evidencias: EvidenciaConferida[] }, termos: string[]): string {
+  const caminhos = [...new Set([...n2.evidencias.map((e) => e.arquivo), ...n2.arquivosAfetados])];
+  const escolhidos = caminhos.flatMap((p) => arquivos.find((a) => a.path === p) ?? []);
+  const trechos = n2.evidencias.map((e) => e.trecho.split('\n').map((l) => l.trim()).find((l) => l.length > 3) ?? '').filter(Boolean);
+  const outros = arquivos.filter((a) => !escolhidos.includes(a)).map((a) => a.path);
+  const blocos = blocosDeCodigo(escolhidos, trechos.length > 0 ? trechos : termos, MAX_CONTEXTO_DA_SOLUCAO, MAX_POR_ARQUIVO_DA_SOLUCAO, LINHAS_EM_VOLTA_DA_CAUSA);
+  return outros.length > 0 ? `${blocos}\n\nArquivos lidos na análise e não mostrados aqui: ${outros.join(', ')}` : blocos;
 }
 
 export async function triarItil(chamado: ChamadoComComentarios, abertos: ChamadoItil[], deps: DependenciasItil): Promise<Dossie> {
@@ -164,7 +187,7 @@ export async function triarItil(chamado: ChamadoComComentarios, abertos: Chamado
   const termos = [...n1.termosDeBusca];
   let localizados = await deps.codigo.localizar([...citados, ...termos]);
   let arquivos = await deps.codigo.ler(localizados.slice(0, MAX_ARQUIVOS));
-  const analisar = (final: boolean) => {
+  const analisar = (final: boolean, maximo = MAX_CONTEXTO) => {
     const naoLidos = localizados.filter((p) => !arquivos.some((a) => a.path === p)).slice(0, MAX_NA_LISTA);
     const rodape = final
       ? 'Esta é a leitura final: conclua com o que há aqui. Em precisaVer, liste só o que ainda impede a prova.'
@@ -172,11 +195,11 @@ export async function triarItil(chamado: ChamadoComComentarios, abertos: Chamado
     return turno(
       deps.agente,
       INSTRUCAO_N2,
-      `${textoDoChamado}\n\nClassificação N1: ${n1.pratica}. ${n1.resumo}\n\n${blocosDeCodigo(arquivos, termos)}\n\n${rodape}`,
+      `${textoDoChamado}\n\nClassificação N1: ${n1.pratica}. ${n1.resumo}\n\n${blocosDeCodigo(arquivos, termos, maximo)}\n\n${rodape}`,
       lerRespostaN2
     );
   };
-  let respostaN2 = await analisar(false);
+  let respostaN2 = await analisar(false, MAX_CONTEXTO_INICIAL);
   for (let leitura = 1; leitura <= MAX_LEITURAS_EXTRAS && respostaN2.precisaVer.length > 0; leitura += 1) {
     avisar('N2 leitura complementar');
     termos.push(...respostaN2.precisaVer);
@@ -216,7 +239,7 @@ export async function triarItil(chamado: ChamadoComComentarios, abertos: Chamado
     'analise',
     JSON.stringify({ causaRaiz: n2.causaRaiz, situacao: n2.situacao, confianca: n2.confianca, evidencias: n2.evidencias, arquivosAfetados: n2.arquivosAfetados })
   );
-  const codigo = blocosDeCodigo(arquivos, termos);
+  const codigo = codigoDaSolucao(arquivos, n2, termos);
 
   let n3: RespostaN3 | undefined;
   let revisao: RespostaRevisor | undefined;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MissingCredentialError } from './credentials';
 import { normalizeLocalBaseUrl } from './localProvider';
-import { createDiagnosisModel, selectionFromEnv } from './modelFactory';
+import { createDiagnosisModel, selecaoDoN1, selectionFromEnv } from './modelFactory';
 import type { FetchLike } from './providers';
 
 const CPF = '123.456.789-09';
@@ -104,4 +104,12 @@ test('provedor OpenAI escolhido pelo ambiente usa a chave do ambiente', async ()
   );
   await model.diagnose(ticket, files);
   assert.equal((captured[0].init.headers as Record<string, string>).authorization, `Bearer ${key}`);
+});
+
+test('N1 usa o modelo principal, salvo escolha própria', () => {
+  const principal = { provider: 'claude-code', model: 'sonnet', baseUrl: undefined } as const;
+  assert.equal(selecaoDoN1({}, principal), principal);
+  assert.equal(selecaoDoN1({ HEXATRIAGE_N1_MODEL: 'haiku' }, principal).provider, 'claude-code');
+  assert.equal(selecaoDoN1({ HEXATRIAGE_N1_PROVIDER: 'ollama', HEXATRIAGE_N1_MODEL: 'local' }, principal).provider, 'ollama');
+  assert.throws(() => selecaoDoN1({ HEXATRIAGE_N1_PROVIDER: 'ollama' }, principal), /HEXATRIAGE_N1_MODEL/);
 });

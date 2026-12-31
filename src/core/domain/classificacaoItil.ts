@@ -26,6 +26,27 @@ export interface ComentarioItil {
   daEquipe: boolean;
 }
 
+/** Pull request aberto que cita o chamado: o trabalho já começou. */
+export interface PullRequestAberto {
+  numero: number;
+  titulo: string;
+  corpo: string;
+  rascunho: boolean;
+}
+
+const VINCULO = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|references?)\b:?\s+(#\d+(?:(?:\s*,\s*|\s+(?:e|and)\s+)#\d+)*)/gi;
+
+/** Vínculo declarado no corpo ("Closes #1", "Refs #1, #2") ou número no título. Menção solta no corpo não conta. */
+export function pullRequestsPorChamado(prs: PullRequestAberto[]): Map<number, PullRequestAberto[]> {
+  const mapa = new Map<number, PullRequestAberto[]>();
+  for (const pr of prs) {
+    const trechos = [pr.titulo, ...[...pr.corpo.matchAll(VINCULO)].map((m) => m[1])];
+    const numeros = new Set(trechos.flatMap((t) => [...t.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))));
+    for (const n of numeros) if (n !== pr.numero) mapa.set(n, [...(mapa.get(n) ?? []), pr]);
+  }
+  return mapa;
+}
+
 /** Chamado pronto para os agentes. A fila por regras usa só `ChamadoItil`. */
 export interface ChamadoComComentarios extends ChamadoItil {
   /** Do mais antigo ao mais novo, sem os dossiês publicados por esta ferramenta. */
